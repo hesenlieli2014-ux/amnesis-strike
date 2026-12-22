@@ -1,0 +1,30 @@
+// Saved skin inventory and credits, shared by the menu store and the game.
+import { SKINS } from './weaponDefs.js';
+
+const KEY = 'amnesis-skins';
+export function load() {
+  const data = { credits: 1000, owned: [], equipped: {} };
+  try { Object.assign(data, JSON.parse(localStorage.getItem(KEY))); } catch { /* fresh profile */ }
+  return data;
+}
+export function save(data) { try { localStorage.setItem(KEY, JSON.stringify(data)); } catch { /* storage blocked */ } }
+export function skinFor(weapon) {
+  const id = load().equipped[weapon];
+  return SKINS[weapon]?.find((s) => s.id === id) || SKINS[weapon]?.[0];
+}
+export function earn(amount) { const d = load(); d.credits += amount; save(d); }
+
+// This browser's ID, which the admin uses to send skins to it.
+export function playerId() {
+  const d = load();
+  if (!d.id) { d.id = Math.random().toString(36).slice(2, 8).toUpperCase().padEnd(6, '0'); save(d); }
+  return d.id;
+}
+export async function claimGifts() {
+  try {
+    const gifts = await (await fetch(`/api/gifts?player=${playerId()}`, { cache: 'no-store' })).json();
+    const d = load();
+    d.owned = [...new Set([...d.owned, ...gifts])];
+    save(d);
+  } catch { /* no gift server */ }
+}
