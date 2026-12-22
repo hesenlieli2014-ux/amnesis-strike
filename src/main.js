@@ -14,6 +14,7 @@ import { createBombAudio } from './game/c4audio.js';
 import { createGrenades, blastDamage, BLAST_RADIUS, THROW_SPEED } from './game/grenade.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { DRACOLoader } from 'three/addons/loaders/DRACOLoader.js';
+import { createTouchControls, isTouch } from './game/touch.js';
 import * as shop from './game/shop.js';
 import { loadAgents } from './game/agents.js';
 import { loadSettings, settingsMarkup, bindSettingsForm } from './game/settings.js';
@@ -48,7 +49,7 @@ const renderer = new THREE.WebGLRenderer({
   antialias: true,
   powerPreference: 'high-performance',
 });
-renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.75));
+renderer.setPixelRatio(Math.min(window.devicePixelRatio, isTouch ? 1.25 : 1.75));
 renderer.setSize(window.innerWidth, window.innerHeight, false);
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
@@ -103,11 +104,13 @@ const audio = new AudioController();
 audio.setVolume(currentSettings.volume);
 modeButtons.forEach((b) => { b.disabled = true; });
 
+let touch;
 const player = new Player({
   camera,
   map,
   canvas,
   onLockChange(locked) {
+    touch?.setActive(locked);
     if (locked) {
       overlay.classList.add('is-hidden');
       hud.classList.add('is-active');
@@ -119,6 +122,8 @@ const player = new Player({
   },
   onLocationChange(zone) { locationLabel.textContent = zone; },
 });
+
+touch = createTouchControls({ player, canvas });
 
 function applySettings(all = currentSettings) {
   currentSettings = all;
@@ -148,7 +153,7 @@ applySettings(currentSettings);
 settingsForm.innerHTML = settingsMarkup();
 bindSettingsForm(settingsForm, (key, value, all) => applySettings(all));
 function openSettings() {
-  if (document.pointerLockElement) document.exitPointerLock();
+  player.releaseLock();
   settingsPanel.hidden = false;
   settingsButton.blur();
 }
@@ -407,7 +412,7 @@ function toggleBuy() {
   if (!match.canBuy) { showToast(match.mode === 'rounds' ? 'BUY TIME IS OVER' : 'BUYING IS FOR NORMAL ROUNDS'); return; }
   renderBuy();
   buyMenu.hidden = false;
-  document.exitPointerLock(); // free the mouse so the menu is clickable
+  player.releaseLock(); // free the mouse so the menu is clickable
 }
 
 function buy(id) {
@@ -866,19 +871,30 @@ document.addEventListener('keydown', (event) => {
   if (event.code === 'KeyF') inspectWeapon();
   if (event.code === 'KeyH') triggerDamageFlash();
   const digit = event.code.startsWith('Digit') ? Number(event.code.slice(5)) : 0;
-  const usable = match.mode === 'rounds' ? [owned.primary, owned.secondary, 'knife_karambit'] : WEAPON_ORDER;
-  if (digit && usable[digit - 1] && usable[digit - 1] !== currentWeaponId) equipWeapon(usable[digit - 1]);
-  if (event.code === 'KeyG') {
-    const have = NADES.filter((id) => weaponState[id].magazine > 0);
-    if (have.length) equipWeapon(have[(have.indexOf(currentWeaponId) + 1) % have.length]);
-    else showToast('NO GRENADE — BUY WITH B');
-  }
+  if (digit >= 1 && digit <= 4) selectSlot(digit);
+  if (event.code === 'KeyG') selectSlot(4);
   if (event.code === 'KeyV' && currentWeaponId !== 'knife_karambit') equipWeapon('knife_karambit');
   if (event.code === 'KeyQ') {
-    const list = usable.filter(Boolean);
+    const list = [1, 2, 3].flatMap(slotWeapons);
     equipWeapon(list[(list.indexOf(currentWeaponId) + 1) % list.length]);
   }
 });
+
+// 1 rifles/snipers, 2 pistols, 3 knife, 4 grenades. Pressing again cycles within the slot.
+function slotWeapons(slot) {
+  if (slot === 4) return NADES.filter((id) => weaponState[id].magazine > 0);
+  if (slot === 3) return ['knife_karambit'];
+  const kind = slot === 1 ? 'primary' : 'secondary';
+  if (match.mode === 'rounds') return owned[kind] ? [owned[kind]] : [];
+  return WEAPON_ORDER.filter((id) => WEAPONS[id].slot === kind);
+}
+
+function selectSlot(slot) {
+  const list = slotWeapons(slot);
+  if (!list.length) { showToast(slot === 4 ? 'NO GRENADE — BUY FIRST' : 'NO WEAPON IN THAT SLOT'); return; }
+  const next = list[(list.indexOf(currentWeaponId) + 1) % list.length];
+  if (next !== currentWeaponId) equipWeapon(next);
+}
 
 function inspectWeapon() {
   if (switching || reloading || aim || throwTimer) return;
@@ -891,7 +907,7 @@ window.addEventListener('resize', () => {
   const height = window.innerHeight;
   camera.aspect = width / Math.max(1, height);
   camera.updateProjectionMatrix();
-  renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.75));
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio, isTouch ? 1.25 : 1.75));
   renderer.setSize(width, height, false);
   viewmodel.resize(width, height);
 });

@@ -687,3 +687,30 @@ kbd {
 .settings-actions button:hover, .settings-done:hover { border-color: var(--accent); color: var(--accent); }
 .settings-panel__box footer { flex: none; display: flex; justify-content: flex-end; padding: 12px 20px 16px; border-top: 1px solid #ffffff1a; }
 @media (max-width: 520px) { .setting-row input[type='range'] { width: 120px; } }
+
+/* touch controls */
+#touch { position: fixed; inset: 0; z-index: 8; touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+#touch[hidden] { display: none; }
+#touch button, .t-stick { position: absolute; border: 1px solid rgba(215,255,63,.45); background: rgba(15,18,12,.4); color: #e8eadc; font: bold 12px ui-monospace, monospace; border-radius: 50%; touch-action: none; }
+#touch button { width: 58px; height: 58px; padding: 0; }
+#touch button.is-down, #touch button.is-on { background: rgba(215,255,63,.4); }
+.t-stick { width: 120px; height: 120px; left: calc(24px + env(safe-area-inset-left)); bottom: calc(70px + env(safe-area-inset-bottom)); }
+.t-stick i { position: absolute; left: 35px; top: 35px; width: 48px; height: 48px; border-radius: 50%; background: rgba(215,255,63,.5); }
+#touch .t-fire { width: 82px; height: 82px; right: calc(24px + env(safe-area-inset-right)); bottom: 100px; }
+#touch .t-aim { right: calc(36px + env(safe-area-inset-right)); bottom: 196px; }
+#touch .t-jump { right: calc(120px + env(safe-area-inset-right)); bottom: 70px; }
+#touch .t-crouch { right: calc(188px + env(safe-area-inset-right)); bottom: 70px; }
+#touch .t-reload { right: calc(120px + env(safe-area-inset-right)); bottom: 140px; }
+#touch .t-use { right: calc(188px + env(safe-area-inset-right)); bottom: 140px; }
+.t-slots, .t-top { position: absolute; display: flex; gap: 6px; }
+.t-slots { left: 50%; bottom: calc(8px + env(safe-area-inset-bottom)); transform: translateX(-50%); }
+#touch .t-slots button, #touch .t-top button { position: static; width: 52px; height: 44px; border-radius: 8px; }
+.t-slots small { display: block; font-size: 8px; }
+.t-top { top: calc(8px + env(safe-area-inset-top)); left: 50%; transform: translateX(-50%); }
+.t-rotate { display: none; position: absolute; top: 40%; width: 100%; text-align: center; font: bold 18px sans-serif; color: #d6ff43; pointer-events: none; }
+@media (orientation: portrait) { .t-rotate { display: block; } }
+.is-touch .hud__hint { display: none; }
+.is-touch #hud canvas { width: 100px !important; height: 100px !important; top: 72px !important; left: calc(20px + env(safe-area-inset-left)) !important; }
+.is-touch .hud__health { position: fixed; top: 62px; right: calc(24px + env(safe-area-inset-right)); width: 110px; }
+.is-touch .hud__health .hud__eyebrow { display: none; }
+.is-touch .hud__weapon { position: fixed; top: 8px; left: calc(50% + 68px); transform: scale(.6); transform-origin: top left; right: auto; bottom: auto; text-align: left; }

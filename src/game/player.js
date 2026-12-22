@@ -1,3 +1,4 @@
+import { isTouch } from './touch.js';
 import * as THREE from 'three';
 
 const UP = new THREE.Vector3(0, 1, 0);
@@ -68,13 +69,23 @@ export class Player {
   }
 
   requestLock() {
+    if (isTouch) { this.setLocked(true); return; } // phones have no pointer lock
     this.canvas.requestPointerLock?.();
   }
 
+  releaseLock() {
+    if (isTouch) this.setLocked(false);
+    else if (document.pointerLockElement) document.exitPointerLock();
+  }
+
+  setLocked(locked) {
+    this.locked = locked;
+    this.onLockChange?.(locked);
+    if (!locked) this.keys.clear();
+  }
+
   handlePointerLock() {
-    this.locked = document.pointerLockElement === this.canvas;
-    this.onLockChange?.(this.locked);
-    if (!this.locked) this.keys.clear();
+    this.setLocked(document.pointerLockElement === this.canvas);
   }
 
   handleMouseMove(event) {

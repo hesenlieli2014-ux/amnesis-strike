@@ -41,7 +41,7 @@ export function createNet(room, { match, player, camera, THREE, mapId, hooks }) 
     else if (m.k === 'event') hooks.event(m.text);
   };
   ws.onclose = (e) => {
-    document.exitPointerLock(); // otherwise the leave-page prompt blocks the redirect
+    player.releaseLock(); // otherwise the leave-page prompt blocks the redirect
     hooks.status(e.code === 4000 ? 'ROOM IS FULL' : e.code === 4001 ? 'HOST LEFT. BACK TO MENU...' : 'DISCONNECTED. BACK TO MENU...');
     setTimeout(() => { location.href = 'index.html'; }, 3500);
   };
