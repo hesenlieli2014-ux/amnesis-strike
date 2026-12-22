@@ -1,0 +1,119 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="theme-color" content="#11130f" />
+    <title>Amnesis Strike</title>
+  </head>
+  <body>
+    <main id="app">
+      <canvas id="scene" aria-label="Amnesis Strike 3D game viewport"></canvas>
+
+      <section id="hud" class="hud" aria-hidden="true">
+        <div class="hud__top">
+          <div class="hud__location">
+            <span class="hud__eyebrow">CURRENT LOCATION</span>
+            <strong id="location">T SPAWN</strong>
+          </div>
+          <div class="hud__objective">PROTOTYPE 01 <span>///</span> LOADOUT</div>
+        </div>
+
+        <div id="crosshair" class="crosshair" aria-hidden="true">
+          <i class="crosshair__circle"></i>
+          <i class="crosshair__dot"></i>
+          <i class="crosshair__line crosshair__line--top"></i>
+          <i class="crosshair__line crosshair__line--right"></i>
+          <i class="crosshair__line crosshair__line--bottom"></i>
+          <i class="crosshair__line crosshair__line--left"></i>
+        </div>
+
+        <div id="hitmarker" class="hitmarker" aria-hidden="true">
+          <i></i><i></i><i></i><i></i>
+        </div>
+
+        <div class="hud__bottom">
+          <div class="hud__health">
+            <span class="hud__eyebrow">VITALS</span>
+            <div><strong id="health">100</strong><small> HP</small></div>
+            <div class="hud__health-track"><i id="health-fill"></i></div>
+          </div>
+          <div class="hud__weapon">
+            <span id="weapon-name" class="hud__eyebrow">AK-47</span>
+            <div><strong id="ammo-mag">30</strong><span>/</span><small id="ammo-reserve">90</small></div>
+            <span id="weapon-state" class="hud__weapon-state">READY</span>
+          </div>
+        </div>
+
+        <div class="hud__spectate"><strong>SPECTATING</strong><span>Spectating bot — right-click to switch bots.</span></div>
+        <div id="fps" class="hud__fps" hidden>0 FPS</div>
+        <div id="toast" class="toast" role="status"></div>
+        <div class="hud__hint"><span><kbd>NUM</kbd>WEAPONS</span><span><kbd>E</kbd>PLANT / DEFUSE (HOLD)</span><span><kbd>G</kbd>GRENADE</span><span><kbd>Q</kbd>NEXT</span><span><kbd>B</kbd>BUY</span><span><kbd>R</kbd>RELOAD</span><span><kbd>F</kbd>INSPECT</span></div>
+      </section>
+
+      <section id="overlay" class="overlay">
+        <div class="overlay__scanlines"></div>
+        <div class="overlay__panel">
+          <div class="overlay__brand">
+            <span class="overlay__mark">A</span>
+            <div>
+              <p>AMNESIS</p>
+              <h1>STRIKE</h1>
+            </div>
+          </div>
+          <p class="overlay__kicker">TACTICAL SHOOTER // 0.2</p>
+          <p class="overlay__copy">Bomb rounds against bots or a friend. Buy, plant, defuse, first to 7.</p>
+          <button class="play-button" type="button" data-mode="rounds"><span>NORMAL ROUNDS</span><small>5 v 5, FIRST TO 7</small></button>
+          <button class="play-button" type="button" data-mode="freeroam"><span>FREEROAM</span><small>EXPLORE THE MAP</small></button>
+          <button id="resume" class="play-button" type="button" hidden><span>RESUME</span><small>ESC PAUSES</small></button>
+          <button id="settings-button" class="play-button play-button--ghost" type="button"><span>SETTINGS</span><small>VOLUME, CONTROLS &amp; HUD</small></button>
+          <a class="store-link" href="index.html#store">STORE: SKINS AND CASES</a>
+          <div class="controls">
+            <div><kbd>WASD</kbd><span>MOVE</span></div>
+            <div><kbd>MOUSE</kbd><span>LOOK</span></div>
+            <div><kbd>LMB</kbd><span>FIRE</span></div>
+            <div><kbd>R</kbd><span>RELOAD</span></div>
+            <div><kbd>NUM</kbd><span>WEAPONS</span></div>
+            <div><kbd>C</kbd><span>CROUCH</span></div>
+            <div><kbd>B</kbd><span>BUY</span></div>
+            <div><kbd>F</kbd><span>INSPECT</span></div>
+            <div><kbd>SHIFT</kbd><span>SPRINT / BHOP</span></div>
+          </div>
+          <p id="loading-status" class="loading-status">ASSEMBLING PROTOTYPE...</p>
+        </div>
+      </section>
+
+      <section id="team-screen" class="team-screen" aria-labelledby="team-title" hidden>
+        <h2 id="team-title">CHOOSE YOUR TEAM</h2>
+        <p></p>
+        <div class="team-cards">
+          <button type="button" class="team-card team-card--ct" data-team="ct">
+            <svg viewBox="0 0 48 48" aria-hidden="true" fill="currentColor"><path d="M14 12h5v5h4v-5h6v5h4v-5h5v11l-5 4v10l5 4v5H10v-5l5-4V27l-1-4z"/></svg>
+            <strong>CT</strong><span>COUNTER-TERRORISTS</span>
+            <ul></ul><small></small>
+          </button>
+          <button type="button" class="team-card team-card--t" data-team="t">
+            <svg viewBox="0 0 48 48" aria-hidden="true" fill="currentColor"><g stroke="currentColor" stroke-width="5" fill="none"><path d="M11 11l25 25M37 11L12 36M28 39l11-11M9 28l11 11M34 34l6 6M14 34l-6 6"/></g></svg>
+            <strong>T</strong><span>TERRORISTS</span>
+            <ul></ul><small></small>
+          </button>
+        </div>
+        <button type="button" class="team-back">Back</button>
+      </section>
+
+      <div id="buy-menu" class="buy-menu" hidden></div>
+      <section id="settings-panel" class="settings-panel" role="dialog" aria-modal="true" aria-label="Settings" hidden>
+        <div class="settings-panel__box">
+          <header>
+            <b>SETTINGS</b>
+            <button type="button" class="settings-close" data-close-settings aria-label="Close settings">✕</button>
+          </header>
+          <div id="settings-form" class="settings-panel__body"></div>
+          <footer><button type="button" class="settings-done" data-close-settings>DONE</button></footer>
+        </div>
+      </section>
+      <div id="damage-flash" class="damage-flash"></div>
+    </main>
+    <script type="module" src="/src/main.js"></script>
+  </body>
+</html>
