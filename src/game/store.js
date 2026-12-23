@@ -5,7 +5,7 @@ import { openReel } from './caseReel.js';
 
 const RARITY = { common: ['#4b69ff', 70], rare: ['#d32ce6', 24], legendary: ['#eb4b4b', 6] };
 const TIER = { awp_serpentine: 'legendary', ak47_aurora_sky: 'legendary', knife_karambit_prism: 'legendary', knife_m9_dark_ice: 'legendary', knife_butterfly_amethyst: 'legendary', knife_butterfly_gradient: 'legendary', awp_crimson_ripple: 'rare', m4a4_power_on: 'rare', ak47_dark_ice: 'rare', usps_emerald_shard: 'rare' };
-const ALL = WEAPON_ORDER.flatMap((w) => (SKINS[w] || []).filter((s) => s.id !== 'default' || KNIVES.includes(w)).map((s) => ({ ...s, name: s.id === 'default' ? 'Vanilla' : s.name, w, tier: TIER[s.id] || 'common' })));
+const ALL = WEAPON_ORDER.flatMap((w) => (SKINS[w] || []).filter((s) => s.id !== 'default' || KNIVES.includes(w)).map((s) => ({ ...s, name: s.id === 'default' ? 'Vanilla' : s.name, w, tier: s.tier || TIER[s.id] || 'common' })));
 const CASES = [
   { id: 'rifle', name: 'Rifle Case', price: 300, weapons: ['ak47', 'm4a4', 'm4a1s'] },
   { id: 'sniper', name: 'Sniper Case', price: 250, weapons: ['awp', 'ssg08'] },

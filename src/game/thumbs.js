@@ -8,10 +8,9 @@ const loader = new GLTFLoader().setDRACOLoader(new DRACOLoader().setDecoderPath(
 const cache = new Map();
 let renderer, queue = Promise.resolve();
 
-async function render(w, id) {
+async function render(w, url) {
   renderer ||= new THREE.WebGLRenderer({ alpha: true, antialias: true });
   renderer.setSize(400, 240, false);
-  const url = SKINS[w].find((s) => s.id === id)?.color;
   const [gltf, tex] = await Promise.all([loader.loadAsync(WEAPONS[w].model), url ? new THREE.TextureLoader().loadAsync(url) : null]);
   if (tex) { tex.flipY = false; tex.colorSpace = THREE.SRGBColorSpace; }
   const gun = gltf.scene;
@@ -41,11 +40,18 @@ async function render(w, id) {
 // One at a time, so a single WebGL context is shared safely.
 export function thumb(key) {
   if (!cache.has(key)) {
-    const p = queue.then(() => render(...key.split(':'))).catch((e) => { console.warn('[thumbs]', key, e); cache.delete(key); return ''; });
+    const [w, id] = key.split(':');
+    const p = queue.then(() => render(w, SKINS[w]?.find((s) => s.id === id)?.color)).catch((e) => { console.warn('[thumbs]', key, e); cache.delete(key); return ''; });
     queue = p;
     cache.set(key, p);
   }
   return cache.get(key);
+}
+// Uncached picture of a skin that is still being designed.
+export function preview(w, url) {
+  const p = queue.then(() => render(w, url));
+  queue = p.catch(() => {});
+  return p;
 }
 export function fillThumbs(root) {
   return Promise.all([...root.querySelectorAll('img[data-thumb]')].map(async (img) => { img.src = await thumb(img.dataset.thumb); }));

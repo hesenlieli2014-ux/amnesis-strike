@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Give skins | Amnesis Strike</title>
+<title>Skin maker | Amnesis Strike</title>
 <style>
 :root{color-scheme:dark}
 body{margin:0;background:#171c21;color:#e8ecef;font:15px/1.5 system-ui,sans-serif}
@@ -10,18 +10,31 @@ form{max-width:400px;margin:24px auto;padding:20px;background:#222a31}
 label{display:block;margin-bottom:12px}
 input,select,button{display:block;width:100%;box-sizing:border-box;padding:8px;font:inherit;color:inherit;background:#171c21;border:1px solid #3a464f}
 button{background:#f2a93b;color:#1a1200;font-weight:700;border:0;cursor:pointer}
+.row{display:flex;gap:8px;margin-bottom:12px}
+input[type=color]{height:40px;padding:2px}
+#shuffle{margin-bottom:12px}
+li{display:flex;gap:8px;align-items:center;justify-content:space-between;margin-bottom:6px}
+li button{width:auto}
 img{display:block;width:100%;aspect-ratio:5/3;margin-bottom:12px}
 </style>
 </head>
 <body>
 <form id="f">
- <h1>Give skins</h1>
+ <h1>Skin maker</h1>
  <label>Admin key<input id="key" type="password" required></label>
- <label>Player ID (shown in their Store, yours is filled in)<input id="player" maxlength="6" required></label>
- <label>Skin<select id="skin"></select></label>
- <img id="preview" alt="Preview of the chosen skin">
- <button>Give skin</button>
+ <label>Weapon<select id="weapon"></select></label>
+ <label>Skin name<input id="name" maxlength="24" required></label>
+ <label>Rarity<select id="tier"><option value="common">Common</option><option value="rare" selected>Rare</option><option value="legendary">Legendary</option></select></label>
+ <label>Pattern<select id="pattern"><option value="gradient">Gradient</option><option value="solid">Solid</option><option value="stripes">Stripes</option><option value="camo">Camo</option><option value="splatter">Splatter</option></select></label>
+ <div class="row"><input id="c1" type="color" value="#7a2cff" aria-label="Colour 1"><input id="c2" type="color" value="#ff3d81" aria-label="Colour 2"><input id="c3" type="color" value="#ffb020" aria-label="Colour 3"></div>
+ <label>Size of pattern<input id="size" type="range" min="1" max="10" value="5"></label>
+ <label>Original details<input id="detail" type="range" min="0" max="100" value="60"></label>
+ <label>Or your own picture<input id="file" type="file" accept="image/png,image/jpeg,image/webp"></label>
+ <button id="shuffle" type="button">New random shapes</button>
+ <img id="preview" alt="Preview of your skin">
+ <button>Save skin</button>
  <p id="msg" role="status"></p>
+ <ul id="list"></ul>
 </form>
 <script type="module" src="/src/admin.js"></script>
 </body>
