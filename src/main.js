@@ -11,6 +11,9 @@ import { createMatch } from './game/match.js';
 import { createSites, createRadar } from './game/radar.js';
 import { C4_DEF } from './game/c4.js';
 import { createBombAudio } from './game/c4audio.js';
+import { createChat } from './game/chat.js';
+import { killMessage, showScores } from './game/extras.js';
+import { progress } from './game/quests.js';
 import { createGrenades, blastDamage, BLAST_RADIUS, THROW_SPEED } from './game/grenade.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { DRACOLoader } from 'three/addons/loaders/DRACOLoader.js';
@@ -49,7 +52,8 @@ const renderer = new THREE.WebGLRenderer({
   antialias: true,
   powerPreference: 'high-performance',
 });
-renderer.setPixelRatio(Math.min(window.devicePixelRatio, isTouch ? 1.25 : 1.75));
+const pixelRatio = () => ({ low: 0.6, normal: Math.min(window.devicePixelRatio, 1.25), high: Math.min(window.devicePixelRatio, 2) })[currentSettings.resolution];
+renderer.setPixelRatio(pixelRatio());
 renderer.setSize(window.innerWidth, window.innerHeight, false);
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
@@ -128,6 +132,8 @@ touch = createTouchControls({ player, canvas });
 function applySettings(all = currentSettings) {
   currentSettings = all;
   audio.setVolume(all.volume);
+  renderer.setPixelRatio(pixelRatio());
+  renderer.setSize(window.innerWidth, window.innerHeight, false);
   player.sensitivity = all.sensitivity;
   player.invertY = all.invertY;
   player.viewBob = all.viewBob;
@@ -226,18 +232,23 @@ function hurtAround(from, remote, by, radius, damageAt) {
       return d < radius && !map.castRay(from, to, d) ? damageAt(d) : 0;
     };
     const chest = (bot) => bot.mesh.position.clone().add(new THREE.Vector3(0, 1, 0));
-    if (by) { // the joiner's grenade, on the host
+    if (by && !by.hitboxes) { // the joiner's grenade, on the host
       const thrower = match.bots.find((bot) => bot.id === by);
       if (thrower) match.blast(by, Math.round(reached(chest(thrower)) * 0.6), reached(camera.position));
       return;
     }
+    if (by?.hitboxes) { // a bot's grenade
+      for (const bot of match.bots) if (bot !== by && bot.hp > 0 && (match.kind === 'dm' || bot.team !== by.team)) match.botBlast(by, bot, reached(chest(bot)));
+      if (match.kind === 'dm' || by.team !== match.team) match.botBlast(by, null, Math.round(reached(camera.position) * 0.6));
+      return;
+    }
     const joiner = net && !net.host;
     for (const bot of match.bots) {
-      if (bot.hp <= 0 || bot.team === match.team) continue;
+      if (bot.hp <= 0 || (match.kind !== 'dm' && bot.team === match.team)) continue;
       const amount = reached(bot.mesh.position.clone().add(new THREE.Vector3(0, 1, 0)));
       if (!amount) continue;
       showHitmarker();
-      if (!joiner && match.damage(bot, amount)) { track('kills'); shop.earn(100); showToast('GRENADE KILL // +$300', 900); }
+      if (!joiner && match.damage(bot, amount)) { track('kills'); track('nadekills'); if (match.kind === 'dm') track('dmkills'); shop.earn(100); showToast('GRENADE KILL // +$300', 900); }
     }
     const own = reached(camera.position);
     if (own) match.hurtSelf(Math.round(own * 0.6));
@@ -385,6 +396,18 @@ function getSkinDef() {
 }
 
 const owned = { primary: null, secondary: 'usps' };
+function loadout() {
+  let saved = {};
+  try { saved = JSON.parse(localStorage.getItem('amnesis-loadout')) || {}; } catch { /* default */ }
+  return { primary: WEAPONS[saved.primary]?.slot === 'primary' ? saved.primary : 'ak47', secondary: WEAPONS[saved.secondary]?.slot === 'secondary' ? saved.secondary : 'usps' };
+}
+// Deathmatch hands out the menu loadout and grenades for free.
+function armDeathmatch() {
+  Object.assign(owned, loadout());
+  WEAPON_ORDER.forEach(refill);
+  NADES.forEach((id) => { weaponState[id].magazine = !WEAPONS[id].team || WEAPONS[id].team === match.team ? 1 : 0; });
+  equipWeapon(owned.primary);
+}
 const BUYABLE = ['usps', 'deagle', 'ak47', 'm4a4', 'm4a1s', 'ssg08', 'awp', ...NADES];
 
 function refill(id) {
@@ -446,9 +469,9 @@ function gunSound(gun, from) { soundAt(WEAPONS[gun]?.sound?.shot ?? 'far_ak47', 
 
 // Lifetime stats and the daily headshot mission, shown in the menu.
 function track(key) {
+  for (const done of progress(key)) showToast(done, 3000);
   try {
     const s = JSON.parse(localStorage.getItem('amnesis-stats')) || {};
-    s[key] = (s[key] || 0) + 1;
     if (key === 'heads') {
       const day = new Date().toDateString();
       if (s.day !== day) { s.day = day; s.daily = 0; }
@@ -483,12 +506,14 @@ const match = createMatch({
       dead = false;
       WEAPON_ORDER.forEach(refill);
       equipWeapon(owned.primary || owned.secondary);
+      if (match.kind === 'dm') { armDeathmatch(); showToast('DEATHMATCH — B CHANGES GUNS', 2500); return; }
       showToast('BUY PHASE — PRESS B', 2500);
     },
     onLive() { if (!buyMenu.hidden) closeBuy(); showToast('GO GO GO!'); playSound('go_beep'); playSound('go_voice'); },
     onRoundEnd(won, over) {
       dead = match.health === 0;
-      if (won) shop.earn(300);
+      if (won) { shop.earn(300); track('rounds'); }
+      if (won && over) { track('matches'); if (match.kind === 'wingman') track('wingwins'); }
       if (over) result.textContent = `${won ? 'VICTORY' : 'DEFEAT'}  ${match.score}`;
       showToast(over ? (won ? 'MATCH WON' : 'MATCH LOST') : (won ? 'ROUND WON' : 'ROUND LOST'), 3000);
     },
@@ -498,6 +523,9 @@ const match = createMatch({
       gunSound(gun, from);
     },
     onHurt: () => triggerDamageFlash(),
+    onKill: (...kill) => { killMessage(...kill); net?.event(`${kill[0]} killed ${kill[1]}`); },
+    onRespawn: () => armDeathmatch(),
+    onBotNade: (origin, velocity, bot) => { grenades.throwNade(origin, velocity, true, bot, 'hegrenade'); net?.nade(origin, velocity, 'hegrenade'); },
     onEvent: (message) => { showToast(message, 2500); net?.event(message); },
     onBeep: () => { if (match.bomb) soundAt(match.bomb.fuse < 10 ? 'c4_beep_fast' : 'c4_beep', match.bomb.pos, 1, 60); },
   },
@@ -515,6 +543,7 @@ if (room) {
   status.style.cssText = 'position:fixed;z-index:99;top:8px;left:50%;translate:-50%;font:bold 14px sans-serif;color:#d6ff43;pointer-events:none';
   status.textContent = `CONNECTING TO ROOM ${room}...`;
   document.body.append(status);
+  const chat = createChat({ send: (text) => net.chat(text), player });
   net = createNet(room, { match, player, camera, THREE, mapId: mapInfo.id, hooks: {
     // The host's map wins: a joiner on another one reloads onto it.
     map: (id) => {
@@ -526,6 +555,7 @@ if (room) {
     status: (text) => { status.textContent = text; },
     event: (text) => showToast(text, 2500),
     lobby: () => renderTeams(),
+    chat: (text) => chat.add('Opponent', text),
     kill: (head) => countKill(head),
     shot: (a, b, gun) => { const from = new THREE.Vector3().fromArray(a); addTracer(from, new THREE.Vector3().fromArray(b)); gunSound(gun, from); },
     nade: (p, v, by, type) => grenades.throwNade(new THREE.Vector3().fromArray(p), new THREE.Vector3().fromArray(v), true, by, type),
@@ -732,6 +762,7 @@ function reloadWeapon() {
 function countKill(head) {
   track('kills');
   if (head) track('heads');
+  if (match.kind === 'dm') track('dmkills');
   shop.earn(100);
   showToast(head ? 'HEADSHOT // +$300' : 'KILL // +$300', 900);
 }
@@ -770,7 +801,7 @@ function shoot() {
   const range = def.range || 80;
   const wall = map.castRay(rayOrigin, raycaster.ray.direction, range);
   raycaster.far = wall ? wall.distance : range;
-  const hit = raycaster.intersectObjects(match.bots.filter((bot) => bot.hp > 0 && (match.mode !== 'rounds' || bot.team !== match.team)).flatMap((bot) => bot.hitboxes), false)[0];
+  const hit = raycaster.intersectObjects(match.bots.filter((bot) => bot.hp > 0 && (match.mode !== 'rounds' || match.kind === 'dm' || bot.team !== match.team)).flatMap((bot) => bot.hitboxes), false)[0];
   const end = hit?.point ?? wall?.point ?? rayOrigin.clone().addScaledVector(direction, range);
 
   // tracer for guns
@@ -805,6 +836,7 @@ function triggerDamageFlash() {
   damageFlash.classList.add('is-active');
 }
 
+let kind = 'normal';
 async function deploy(mode) {
   settingsPanel.hidden = true;
   audio.ensureContext();
@@ -816,22 +848,35 @@ async function deploy(mode) {
     buyMenu.hidden = true;
     grenades.clear();
     NADES.forEach((id) => { weaponState[id].magazine = mode === 'freeroam' ? 1 : 0; });
-    match.start(mode, team);
+    match.start(mode, team, kind);
     net?.join(team);
     if (mode === 'freeroam') WEAPON_ORDER.forEach(refill);
-    equipWeapon(mode === 'freeroam' ? currentWeaponId : owned.secondary, { silent: true });
+    equipWeapon(mode === 'freeroam' ? loadout().primary : owned.primary || owned.secondary, { silent: true });
   }
   await audio.loadManifest();
   const def = getDef();
   audio.prime([def.sound?.shot, def.sound?.reloadStart, def.sound?.reloadEnd, def.sound?.draw, 'hit_body'].filter(Boolean));
 }
 modeButtons.forEach((b) => b.addEventListener('click', () => {
+  kind = b.dataset.kind || 'normal';
   if (b.dataset.mode !== 'rounds') { deploy(b.dataset.mode); return; }
   if (net && match.mode === 'rounds') { deploy(); return; }
   renderTeams();
   teamScreen.hidden = false;
 }));
 resumeButton.addEventListener('click', () => deploy());
+document.querySelector('#quit').addEventListener('click', () => { location.href = 'index.html'; });
+const levels = [...document.querySelectorAll('[data-level]')];
+function setLevel(level) {
+  try { localStorage.setItem('amnesis-difficulty', level); } catch { /* storage blocked */ }
+  levels.forEach((b) => b.classList.toggle('is-on', b.dataset.level === level));
+}
+levels.forEach((b) => b.addEventListener('click', () => setLevel(b.dataset.level)));
+let savedLevel = 'easy';
+try { savedLevel = localStorage.getItem('amnesis-difficulty') || 'easy'; } catch { /* default */ }
+setLevel(savedLevel);
+document.addEventListener('keydown', (e) => { if (e.code === 'Tab' && match.mode === 'rounds') { e.preventDefault(); showScores(match); } });
+document.addEventListener('keyup', (e) => { if (e.code === 'Tab') showScores(null); });
 
 canvas.addEventListener('mousedown', (event) => {
   if (spectating() && event.button === 2 && player.locked) {
@@ -907,7 +952,7 @@ window.addEventListener('resize', () => {
   const height = window.innerHeight;
   camera.aspect = width / Math.max(1, height);
   camera.updateProjectionMatrix();
-  renderer.setPixelRatio(Math.min(window.devicePixelRatio, isTouch ? 1.25 : 1.75));
+  renderer.setPixelRatio(pixelRatio());
   renderer.setSize(width, height, false);
   viewmodel.resize(width, height);
 });

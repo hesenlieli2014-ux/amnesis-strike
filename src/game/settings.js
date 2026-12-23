@@ -3,6 +3,7 @@ export const SETTINGS_KEY = 'amnesis-settings';
 
 export const DEFAULTS = {
   volume: 80,
+  resolution: 'normal',
   sensitivity: 1,
   fov: 76,
   invertY: false,
@@ -35,6 +36,7 @@ export function sanitize(raw = {}) {
   return {
     volume: Math.round(clamp(src.volume, 0, 100, DEFAULTS.volume)),
     sensitivity: clamp(src.sensitivity, 0.2, 3, DEFAULTS.sensitivity),
+    resolution: ['low', 'normal', 'high'].includes(src.resolution) ? src.resolution : 'normal',
     fov: Math.round(clamp(src.fov, 60, 110, DEFAULTS.fov)),
     invertY: src.invertY === true,
     viewBob: src.viewBob !== false,
@@ -94,6 +96,12 @@ const FORMAT = {
 
 export function settingsMarkup() {
   return `
+    <div class="settings-group">
+      <h3>Video</h3>
+      <label class="setting-row"><span>Resolution</span>
+        <select data-setting="resolution"><option value="low">Low</option><option value="normal">Normal</option><option value="high">High</option></select>
+      </label>
+    </div>
     <div class="settings-group">
       <h3>Audio</h3>
       <label class="setting-row">

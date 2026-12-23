@@ -1,6 +1,6 @@
 // Host-authoritative multiplayer: the host runs the match, joiners mirror its snapshots.
 export function createNet(room, { match, player, camera, THREE, mapId, hooks }) {
-  const ws = new WebSocket(`${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/mp?room=${encodeURIComponent(room)}${new URLSearchParams(location.search).get('host') ? '&host=1' : ''}`);
+  const ws = new WebSocket(`${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/mp?room=${encodeURIComponent(room)}${new URLSearchParams(location.search).get('host') ? '&host=1' : ''}&map=${encodeURIComponent(mapId)}`);
   const send = (msg) => ws.readyState === 1 && ws.send(JSON.stringify(msg));
   const forward = new THREE.Vector3();
   const facing = () => { camera.getWorldDirection(forward); return Math.atan2(forward.x, forward.z); };
@@ -16,6 +16,7 @@ export function createNet(room, { match, player, camera, THREE, mapId, hooks }) 
       if (!host) { match.puppet = id; send({ k: 'hello' }); }
       hooks.lobby();
       hooks.status(host ? `ROOM ${room} // YOU HOST` : m.waiting ? `ROOM ${room} // WAITING FOR HOST. CHECK THE CODE` : `ROOM ${room} // JOINED`);
+    } else if (m.k === 'chat') { hooks.chat(m.text);
     } else if (m.k === 'shot') {
       hooks.shot(m.a, m.b, m.gun);
     } else if (m.k === 'nade') { if (!host) hooks.nade(m.p, m.v, undefined, m.t); else if (match.nade(m.from, m.p, m.v, m.t)) hooks.nade(m.p, m.v, m.from, m.t);
@@ -62,6 +63,7 @@ export function createNet(room, { match, player, camera, THREE, mapId, hooks }) 
     },
     join(team) { joined = team; if (!host) send({ k: 'join', team }); },
     hit(target, gun, head) { send({ k: 'hit', target, gun, head }); },
+    chat(text) { send({ k: 'chat', text }); },
     buy(item) { if (!host) send({ k: 'buy', item }); },
     correct(p) { send({ k: 'correct', p }); },
     deny(item) { send({ k: 'deny', item }); },

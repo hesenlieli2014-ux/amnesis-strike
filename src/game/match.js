@@ -73,6 +73,20 @@ export function createMatch({ scene, map, player, hooks, createAgent }) {
   let mode = null; let phase = 'idle'; let timer = 0; let round = 0;
   let wins = 0; let losses = 0; let money = 800; let health = 100;
   let bomb = null; let work = 0; let action = ''; let beep = 0;
+  let kind = 'normal'; let downFor = 0; // normal | wingman | dm
+  let skill = null; const board = new Map();
+  const SKILL = { easy: { see: 1.1, acc: 0.6, dmg: 0.6, nade: 0.12 }, hard: { see: 0.3, acc: 1.15, dmg: 1, nade: 0.4 } };
+  const readSkill = () => { try { return SKILL[localStorage.getItem('amnesis-difficulty')] ?? SKILL.easy; } catch { return SKILL.easy; } };
+  const NAMES = ['Viper', 'Ghost', 'Mako', 'Rook', 'Jinx', 'Falcon', 'Dozer', 'Nyx', 'Pike', 'Sable'];
+  const nameOf = (b) => (b ? b.name : 'You');
+  const row = (name, side) => board.get(name) ?? board.set(name, { name, team: side, k: 0, d: 0 }).get(name);
+  // null stands for the local player.
+  function frag(killer, victim, gun, head) {
+    const v = row(nameOf(victim), victim?.team ?? team); v.d += 1;
+    if (killer !== victim) row(nameOf(killer), killer?.team ?? team).k += 1;
+    hooks.onKill?.(nameOf(killer), nameOf(victim), WEAPONS[gun]?.name ?? 'Grenade', head);
+  }
+  const anyCell = () => cells[Math.random() * cells.length | 0] ?? { pos: home };
   let serial = 0; let seen = -1; // every round the host starts gets a new number
 
   const humans = new Map();
@@ -154,13 +168,16 @@ export function createMatch({ scene, map, player, hooks, createAgent }) {
   }
   function spawnBots() {
     clearBots();
-    const target = sites[Math.random() * 2 | 0];
+    const target = sites[kind === 'wingman' ? 0 : Math.random() * 2 | 0];
+    const size = kind === 'wingman' ? 2 : TEAM_SIZE;
+    skill = readSkill();
     for (const side of ['t', 'ct']) {
       const near = [...flow(nearest(spawns[side]))].sort((a, b) => a[1] - b[1]).slice(2, 40).map(([c]) => c);
       const people = [...humans].filter(([, s]) => (duel ? side !== team : s === side)).map(([id]) => id);
-      for (let n = side === team ? 1 : 0; (duel ? people.length || (n === 0 && side === team) : n < TEAM_SIZE || people.length) && near.length; n += 1) {
+      for (let n = side === team ? 1 : 0; (duel ? people.length || (n === 0 && side === team) : n < size || people.length) && near.length; n += 1) {
         if (duel && !people.length) continue;
-        addBot(side, near.splice(Math.random() * near.length | 0, 1)[0]);
+        const spot = near.splice(Math.random() * near.length | 0, 1)[0];
+        addBot(side, kind === 'dm' ? anyCell() : spot);
         bots.at(-1).id = `${side}${n}`;
         const person = people.pop();
         const bot = bots.at(-1);
@@ -177,8 +194,13 @@ export function createMatch({ scene, map, player, hooks, createAgent }) {
           bot.gun = buyGun(wallets.get(bot.id), side, round);
           bot.w = `${bot.gun}:`;
           arm(bot, bot.w);
+          const purse = wallets.get(bot.id);
+          if (kind === 'dm') bot.nades = 1;
+          else if (round > 1 && purse.money >= WEAPONS.hegrenade.price) { purse.money -= WEAPONS.hegrenade.price; bot.nades = 1; }
         }
-        send(bots.at(-1), (side === 't' ? target : sites[n % 2]).pos, 3);
+        bot.name = person ? 'Opponent' : `Bot ${NAMES[(side === 't' ? 0 : 5) + n]}`;
+        row(bot.name, side).team = side;
+        send(bot, kind === 'dm' ? anyCell().pos : (side === 't' || kind === 'wingman' ? target : sites[n % 2]).pos, 3);
       }
     }
   }
@@ -187,6 +209,7 @@ export function createMatch({ scene, map, player, hooks, createAgent }) {
   const count = (side) => alive(side).length + (side === team && health > 0 ? 1 : 0);
   const win = (side) => { if (phase === 'live') endRound(side === team); };
   function checkRound() {
+    if (kind === 'dm') return;
     if (!count('ct')) win('t');
     else if (!count('t') && !bomb) win('ct');
   }
@@ -201,11 +224,13 @@ export function createMatch({ scene, map, player, hooks, createAgent }) {
   }
   function startRound() {
     round += 1; serial += 1; phase = 'buy'; timer = BUY_TIME; health = 100;
-    player.reset(spawns[team]);
+    player.reset(kind === 'dm' ? anyCell().pos : spawns[team]);
     if (team === 'ct') player.yaw = Math.PI;
+    row('You', team).team = team;
     bomb = null; work = 0; action = '';
     player.frozen = true;
     spawnBots();
+    if (kind === 'dm') { phase = 'live'; timer = 300; downFor = 0; player.frozen = false; }
     hooks.onRoundStart();
   }
   function endRound(won) {
@@ -220,8 +245,25 @@ export function createMatch({ scene, map, player, hooks, createAgent }) {
       wallet.money = Math.min(16000, wallet.money + ((b.team === team) === won ? 3250 : 1900));
       wallet.gun = b.hp > 0 ? b.gun : null; // a dead bot loses its gun
     }
-    if (wins >= WIN_SCORE || losses >= WIN_SCORE) timer = 10; // time to read the result
-    hooks.onRoundEnd(won, wins >= WIN_SCORE || losses >= WIN_SCORE);
+    const done = over();
+    if (done) timer = 10; // time to read the result
+    hooks.onRoundEnd(won, done);
+  }
+
+  const over = () => kind === 'dm' || Math.max(wins, losses) >= (kind === 'wingman' ? 9 : WIN_SCORE);
+  function deathmatch(dt) {
+    money = 16000;
+    for (const old of bots.filter((b) => b.hp <= 0)) {
+      if ((old.back = (old.back ?? 3) - dt) > 0) continue;
+      scene.remove(old.mesh); old.agent.dispose?.(); bots.splice(bots.indexOf(old), 1);
+      addBot(old.team, anyCell());
+      const bot = Object.assign(bots.at(-1), { id: old.id, name: old.name, gun: old.gun, w: old.w, nades: 1 });
+      arm(bot, bot.w);
+      send(bot, anyCell().pos, 3);
+    }
+    if (health === 0 && (downFor += dt) > 3) { downFor = 0; health = 100; player.reset(anyCell().pos); hooks.onRespawn?.(); }
+    const top = [...board.values()].sort((a, b) => b.k - a.k)[0];
+    if (timer <= 0 || top?.k >= 25) { hooks.onEvent(`${top?.name ?? 'Nobody'} WINS DEATHMATCH`); endRound(top?.name === 'You'); }
   }
 
   // Sidestep left and right during a close fight, turning back at walls and ledges.
@@ -244,9 +286,9 @@ export function createMatch({ scene, map, player, hooks, createAgent }) {
   function updateBot(bot, dt) {
     const pos = bot.mesh.position;
     const eye = pos.clone().setY(pos.y + (bot.crouch ? 1.15 : 1.6));
-    const foes = bots.filter((b) => b.team !== bot.team && b.hp > 0)
+    const foes = bots.filter((b) => b !== bot && (kind === 'dm' || b.team !== bot.team) && b.hp > 0)
       .map((b) => ({ bot: b, at: b.mesh.position.clone().setY(b.mesh.position.y + 1.4) }));
-    if (bot.team !== team && health > 0) foes.push({ bot: null, at: player.camera.position });
+    if ((kind === 'dm' || bot.team !== team) && health > 0) foes.push({ bot: null, at: player.camera.position });
     foes.sort((a, b) => a.at.distanceToSquared(eye) - b.at.distanceToSquared(eye));
     // Only the three closest are ray-tested, to keep nine bots cheap.
     bot.alert = Math.max(0, (bot.alert || 0) - dt);
@@ -266,19 +308,26 @@ export function createMatch({ scene, map, player, hooks, createAgent }) {
       const range = foe.at.distanceTo(eye);
       bot.mesh.rotation.y = Math.atan2(foe.at.x - eye.x, foe.at.z - eye.z);
       const gun = BOT_GUNS[bot.gun];
-      if (bot.see > 0.6 && bot.cool <= 0) {
+      if (bot.nades > 0 && bot.see > 0.2 && range > 8 && range < 28 && Math.random() < dt * skill.nade) {
+        bot.nades = 0;
+        const t = range / 14;
+        const v = foe.at.clone().setY(foe.at.y - 1.2).sub(eye).divideScalar(t);
+        v.y += 7.5 * t; // cancels gravity over the flight
+        hooks.onBotNade?.(eye.clone().addScaledVector(v.clone().normalize(), 0.5), v, bot);
+      }
+      if (bot.see > skill.see && bot.cool <= 0) {
         bot.cool = gun.wait * (0.75 + Math.random() * 0.8);
         bot.agent.act?.('shoot');
         bot.shots = (bot.shots || 0) + 1;
         if (bot.shots >= gun.burst) { bot.shots = 0; bot.cool = 2.6; bot.reloadIn = 0.3; }
         hooks.onBotShot(eye, foe.at, bot.gun);
-        if (Math.random() < Math.max(0.15, 0.7 - range / 60)) {
-          const hurt = gun.hurt[0] + Math.random() * (gun.hurt[1] - gun.hurt[0]) | 0;
+        if (Math.random() < Math.max(0.15, 0.7 - range / 60) * skill.acc) {
+          const hurt = (gun.hurt[0] + Math.random() * (gun.hurt[1] - gun.hurt[0])) * skill.dmg | 0;
           if (foe.bot) {
             const wallet = wallets.get(bot.id);
-            if (damage(foe.bot, hurt * 1.5) && wallet) wallet.money = Math.min(16000, wallet.money + 300);
+            if (damage(foe.bot, hurt * 1.5)) { frag(bot, foe.bot, bot.gun); if (wallet) pay(wallet, 300); }
           }
-          else { health = Math.max(0, health - hurt); hooks.onHurt(); if (health === 0) checkRound(); }
+          else { health = Math.max(0, health - hurt); hooks.onHurt(); if (health === 0) { frag(bot, null, bot.gun); checkRound(); } }
         }
       }
       if (bot.crouch) { bot.agent.play('idle_crouch'); return; }
@@ -290,6 +339,7 @@ export function createMatch({ scene, map, player, hooks, createAgent }) {
       const here = bot.next ?? nearest(pos);
       bot.next = here.links.reduce((a, b) => ((field.get(b) ?? 1e9) < (field.get(a) ?? 1e9) ? b : a), here);
     }
+    if (kind === 'dm' && !foe && !bot.field.get(bot.next)) { send(bot, anyCell().pos, 3); return; }
     // Sprint while there is still a long way to go, slow to a run near the goal.
     const sprinting = !foe && (bot.field.get(bot.next) ?? 0) > 8;
     const step = bot.next.pos.clone().sub(pos);
@@ -347,13 +397,15 @@ export function createMatch({ scene, map, player, hooks, createAgent }) {
     get phase() { return phase; },
     get money() { return money; },
     get health() { return health; },
-    get canBuy() { return mode === 'rounds' && phase === 'buy'; },
-    spend(cost) { if (money < cost) return false; money -= cost; return true; },
+    get canBuy() { return mode === 'rounds' && (kind === 'dm' ? health > 0 : phase === 'buy'); },
+    get kind() { return kind; },
+    scores: () => [...board.values()],
+    spend(cost) { if (kind === 'dm') return true; if (money < cost) return false; money -= cost; return true; },
     get team() { return team; },
     get score() { return `${wins} - ${losses}`; },
     reward() { money = Math.min(16000, money + 300); },
-    start(next, side = team) {
-      team = side;
+    start(next, side = team, type = kind) {
+      team = side; kind = duel || next !== 'rounds' ? 'normal' : type; board.clear();
       mode = next; round = wins = losses = 0; money = 800; health = 100;
       if (puppet) { mode = null; return; }
       clearBots();
@@ -400,7 +452,7 @@ export function createMatch({ scene, map, player, hooks, createAgent }) {
       const amount = checkShot(map, shooter, wallets.get(from), gun, headshot === true, [player.position, ...trail], player.crouching, performance.now());
       if (!amount) { console.warn('anti-cheat: rejected shot from', from, gun); return; }
       this.hurtSelf(amount);
-      if (health === 0) { pay(wallets.get(from), 300); net?.kill(headshot === true); }
+      if (health === 0) { frag(shooter, null, gun, headshot); pay(wallets.get(from), 300); net?.kill(headshot === true); }
     },
     buy(from, item) {
       const wallet = wallets.get(from);
@@ -493,8 +545,15 @@ export function createMatch({ scene, map, player, hooks, createAgent }) {
         return false;
       }
       const killed = damage(bot, amount);
+      if (killed) frag(null, bot, gun, headshot);
       if (killed) money = Math.min(16000, money + 300);
       return killed;
+    },
+    // A bot's grenade. victim null is the local player; self damage is not counted.
+    botBlast(by, victim, amount) {
+      if (phase !== 'live' || !amount) return;
+      if (victim) { if (damage(victim, amount)) frag(by, victim, 'hegrenade'); }
+      else if (health > 0) { this.hurtSelf(amount); if (health === 0) frag(by, null, 'hegrenade'); }
     },
     hurtSelf(amount) {
       if (puppet) return; // the host decides all damage
@@ -533,6 +592,7 @@ export function createMatch({ scene, map, player, hooks, createAgent }) {
       if (phase === 'buy' && timer <= 0) { phase = 'live'; timer = ROUND_TIME; player.frozen = false; for (const b of bots) if (b.remote) resetTracking(b, performance.now()); hooks.onLive(); }
       else if (phase === 'live') {
         for (const bot of bots) if (!bot.remote && bot.hp > 0 && phase === 'live') updateBot(bot, dt);
+        if (kind === 'dm') { deathmatch(dt); return; }
         if (phase === 'live') objective(dt, using);
         if (phase !== 'live') return;
         if (!bomb) { if (timer <= 0) win('ct'); return; }
@@ -544,11 +604,12 @@ export function createMatch({ scene, map, player, hooks, createAgent }) {
           hooks.onEvent('BOMB EXPLODED'); win('t');
         }
       } else if (phase === 'end' && timer <= 0) {
-        if (wins >= WIN_SCORE || losses >= WIN_SCORE) this.start('rounds'); else startRound();
+        if (over()) this.start('rounds'); else startRound();
       }
     },
     label() {
       if (mode !== 'rounds') return 'FREEROAM';
+      if (kind === 'dm') { const s = Math.max(0, Math.ceil(timer)); return `DEATHMATCH // ${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')} // FIRST TO 25 // YOU ${board.get('You')?.k ?? 0}`; }
       if (duel && !puppet && !humans.size) return 'WAITING FOR OPPONENT';
       const t = Math.max(0, Math.ceil(bomb && phase === 'live' ? bomb.fuse : timer));
       return `ROUND ${round} // ${bomb && phase === 'live' ? `BOMB ${bomb.site}` : phase.toUpperCase()} ${Math.floor(t / 60)}:${String(t % 60).padStart(2, '0')} // ${wins}-${losses} // ${team.toUpperCase()} ${alive(team).length + (health > 0 ? 1 : 0)} vs ${alive(enemySide()).length} // $${money}`;

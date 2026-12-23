@@ -37,7 +37,7 @@ section p{font-size:20px;margin-top:14px;text-shadow:0 2px 6px #000}
 .right{justify-content:flex-end}
 #play{font:52px "Lilita One",sans-serif;padding:32px;background:var(--go);color:#17213f}
 .right>button:not(#play){font:22px "Lilita One",sans-serif;padding:16px;text-align:left}
-dialog{margin:auto;width:min(420px,92vw);color:var(--ink);background:var(--panel);border:3px solid #17213f;border-radius:18px;padding:20px}
+dialog{max-height:92vh;overflow:auto;margin:auto;width:min(420px,92vw);color:var(--ink);background:var(--panel);border:3px solid #17213f;border-radius:18px;padding:20px}
 dialog::backdrop{background:#17213fb0}
 dialog h2{font-size:30px;margin-bottom:12px}
 dialog button{display:block;width:100%;padding:12px;margin-top:12px}
@@ -120,12 +120,14 @@ if(!calm)requestAnimationFrame(loop);
 function setMap(i){m=i;$("#map").textContent="Map: "+maps[m].name;$("#desc").textContent=maps[m].desc;try{localStorage.setItem("amnesis-map",maps[m].id)}catch{}draw()}
 function open(title,html){$("#d h2").textContent=title;$("#d div").innerHTML=html;if(!$("#d").open)$("#d").showModal()}
 const stats=()=>{try{return JSON.parse(localStorage.getItem("amnesis-stats"))||{}}catch{return{}}};
-const tabs={Home:"",Store:"",Stats:"",Settings:'<div id="settings-menu"></div>'};
-Object.keys(tabs).forEach((t,i)=>{const b=document.createElement("button");b.textContent=t;b.setAttribute("aria-selected",!i);b.onclick=()=>{$("main").classList.toggle("lo",t!="Home");document.querySelectorAll("nav button").forEach(o=>o.setAttribute("aria-selected",o==b));if(t=="Loadout")loadout();else if(t=="Store")window.openStore($("#load"));else{$("#load").onclick=null;const s=stats();$("#load").innerHTML="<h2>"+t+"</h2>"+(t=="Stats"?`<p>Kills: ${s.kills||0}<br>Deaths: ${s.deaths||0}<br>Headshots: ${s.kills?Math.round(100*(s.heads||0)/s.kills):0}%</p>`:tabs[t]);if(t=="Settings"&&window.renderSettings)window.renderSettings($("#settings-menu"))}};$("nav").append(b)});
-const gear={Primary:["Rifle","SMG","Sniper","Shotgun"],Secondary:["Pistol","Heavy pistol"],Grenade:["Frag","Smoke","Flash"]},pick={Primary:"Rifle",Secondary:"Pistol",Grenade:"Frag"};
+const tabs={Home:"",Loadout:"",Quests:"",Store:"",Stats:"",Settings:'<div id="settings-menu"></div>'};
+Object.keys(tabs).forEach((t,i)=>{const b=document.createElement("button");b.textContent=t;b.setAttribute("aria-selected",!i);b.onclick=()=>{$("main").classList.toggle("lo",t!="Home");document.querySelectorAll("nav button").forEach(o=>o.setAttribute("aria-selected",o==b));if(t=="Loadout")loadout();else if(t=="Store")window.openStore($("#load"));else if(t=="Quests")window.openQuests($("#load"));else{$("#load").onclick=null;const s=stats();$("#load").innerHTML="<h2>"+t+"</h2>"+(t=="Stats"?`<p>Kills: ${s.kills||0}<br>Deaths: ${s.deaths||0}<br>Headshots: ${s.kills?Math.round(100*(s.heads||0)/s.kills):0}%</p>`:tabs[t]);if(t=="Settings"&&window.renderSettings)window.renderSettings($("#settings-menu"))}};$("nav").append(b)});
+const gear={primary:{ak47:"AK-47",m4a4:"M4A4",m4a1s:"M4A1-S",ssg08:"SSG 08",awp:"AWP"},secondary:{usps:"USP-S",deagle:"Desert Eagle"}};
 function loadout(){
- $("#load").innerHTML="<h2>Loadout</h2>"+Object.entries(gear).map(([s,l])=>`<h3>${s}</h3><div class="opts">${l.map(n=>`<button data-s="${s}" aria-selected="${pick[s]==n}">${n}</button>`).join("")}</div>`).join("");
- document.querySelectorAll("[data-s]").forEach(b=>b.onclick=()=>{pick[b.dataset.s]=b.textContent;document.querySelectorAll(`[data-s="${b.dataset.s}"]`).forEach(o=>o.setAttribute("aria-selected",o==b))});
+ let pick={primary:"ak47",secondary:"usps"};try{Object.assign(pick,JSON.parse(localStorage.getItem("amnesis-loadout")))}catch{}
+ $("#load").onclick=null;
+ $("#load").innerHTML="<h2>Loadout</h2><p>Used in Deathmatch and Freeroam.</p>"+Object.entries(gear).map(([s,l])=>`<h3>${s.toUpperCase()}</h3><div class="opts">${Object.entries(l).map(([id,n])=>`<button data-s="${s}" data-w="${id}" aria-selected="${pick[s]==id}"><img src="/assets/icons/${id}.svg" alt="" height="28"><br>${n}</button>`).join("")}</div>`).join("");
+ document.querySelectorAll("[data-s]").forEach(b=>b.onclick=()=>{pick[b.dataset.s]=b.dataset.w;try{localStorage.setItem("amnesis-loadout",JSON.stringify(pick))}catch{}loadout()});
 }
 const feeds={u:"<p><h3>Bot economy</h3>Bots now buy their guns.</p><p><h3>Squad lobbies</h3>Invite friends with a room code.</p><p><h3>Gunplay fixes</h3>Tighter recoil and faster reloads.</p>",v:"<p><h3>v0.2 (current version)</h3>Your build is up to date.</p>"};
 ["u","v"].forEach(k=>$("#"+k).onclick=()=>{$("#feed").innerHTML=feeds[k];["u","v"].forEach(j=>$("#"+j).setAttribute("aria-selected",j==k))});
@@ -133,7 +135,7 @@ $("#feed").innerHTML=feeds.u;
 {const s=stats(),n=s.day===new Date().toDateString()?Math.min(25,s.daily):0;$("#dn").textContent=n;$("#db").style.width=n*4+"%"}
 $("#map").onclick=()=>{open("Choose a map",maps.map((p,i)=>`<button data-i="${i}" aria-selected="${i==m}">${p.name}</button>`).join(""));document.querySelectorAll("[data-i]").forEach(b=>b.onclick=()=>{setMap(+b.dataset.i);$("#d").close()})};
 $("#play").onclick=()=>window.location.href="game.html?map="+maps[m].id;
-$("#multi").onclick=()=>{const code=Math.random().toString(36).slice(2,7).toUpperCase();open("Multiplayer",`<p><button id="mk">Create room ${code}</button></p><p><input id="rc" maxlength="5" placeholder="Room code"> <button id="jn">Join</button></p><p>Send friends the code. 1 v 1, no bots.</p>`);const go=(c,h)=>c&&(location.href="game.html?room="+encodeURIComponent(c)+(h?"&host=1&map="+maps[m].id:""));$("#mk").onclick=()=>go(code,true);$("#jn").onclick=()=>go($("#rc").value.trim().toUpperCase())};
+$("#multi").onclick=()=>{const code=Math.random().toString(36).slice(2,7).toUpperCase();open("Multiplayer",`<p><button id="mk">Create room ${code}</button></p><p><input id="rc" maxlength="5" placeholder="Room code"> <button id="jn">Join</button></p><p>Send friends the code. 1 v 1, no bots.</p><h3>Server browser</h3><button id="rf">Refresh</button><div id="sl"></div>`);const find=()=>window.findServers($("#sl"),c=>go(c));$("#rf").onclick=find;const go=(c,h)=>c&&(location.href="game.html?room="+encodeURIComponent(c)+(h?"&host=1&map="+maps[m].id:""));$("#mk").onclick=()=>go(code,true);$("#jn").onclick=()=>go($("#rc").value.trim().toUpperCase());find()};
 </script>
 <script type="module">
 import { MAPS } from "/src/world/maps/index.js";
@@ -146,6 +148,18 @@ addEventListener("resize", draw);
 setMap(Math.max(0, maps.findIndex((map) => map.id === saved)));
 import { renderStore } from "/src/game/store.js";
 window.openStore = renderStore;
+import { QUESTS, stats as questStats } from "/src/game/quests.js";
+window.openQuests = (el) => { const s = questStats(); el.onclick = null; el.innerHTML = "<h2>Quests</h2>" + QUESTS.map(([name, key, goal, pay]) => { const n = Math.min(goal, s[key] || 0); return `<p><b>${name}</b> — ${key.replace("dmkills", "deathmatch kills").replace("nadekills", "grenade kills").replace("wingwins", "wingman wins").replace("heads", "headshots").replace("rounds", "round wins").replace("matches", "match wins")} ${n}/${goal} · ${n >= goal ? "DONE" : pay + " CR"}</p><div class="bar"><i style="width:${100 * n / goal}%"></i></div>`; }).join(""); };
+window.findServers = (el, join) => {
+  el.textContent = "Searching...";
+  const ws = new WebSocket(`${location.protocol === "https:" ? "wss" : "ws"}://${location.host}/mp?list=1`);
+  ws.onerror = () => { el.textContent = "No server connection."; };
+  ws.onmessage = ({ data }) => {
+    const rooms = JSON.parse(data);
+    el.replaceChildren(...rooms.map((r) => Object.assign(document.createElement("button"), { type: "button", textContent: `${r.code} · ${r.map} · ${r.players}/2`, disabled: r.players >= 2, onclick: () => join(r.code) })));
+    if (!rooms.length) el.textContent = "No open rooms.";
+  };
+};
 if (location.hash === "#store") [...document.querySelectorAll("nav button")].find((b) => b.textContent === "Store").click();
 </script>
 </body>

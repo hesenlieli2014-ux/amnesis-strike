@@ -48,7 +48,7 @@
         <div class="hud__spectate"><strong>SPECTATING</strong><span>Spectating bot — right-click to switch bots.</span></div>
         <div id="fps" class="hud__fps" hidden>0 FPS</div>
         <div id="toast" class="toast" role="status"></div>
-        <div class="hud__hint"><span><kbd>1</kbd>RIFLE</span><span><kbd>2</kbd>PISTOL</span><span><kbd>3</kbd>KNIFE</span><span><kbd>4</kbd>GRENADES</span><span><kbd>E</kbd>PLANT / DEFUSE (HOLD)</span><span><kbd>G</kbd>GRENADE</span><span><kbd>Q</kbd>NEXT</span><span><kbd>B</kbd>BUY</span><span><kbd>R</kbd>RELOAD</span><span><kbd>F</kbd>INSPECT</span></div>
+        <div class="hud__hint"><span><kbd>1</kbd>RIFLE</span><span><kbd>2</kbd>PISTOL</span><span><kbd>3</kbd>KNIFE</span><span><kbd>4</kbd>GRENADES</span><span><kbd>E</kbd>PLANT / DEFUSE (HOLD)</span><span><kbd>G</kbd>GRENADE</span><span><kbd>Q</kbd>NEXT</span><span><kbd>B</kbd>BUY</span><span><kbd>TAB</kbd>SCORES</span><span><kbd>R</kbd>RELOAD</span><span><kbd>F</kbd>INSPECT</span></div>
       </section>
 
       <section id="overlay" class="overlay">
@@ -65,8 +65,12 @@
           <p class="overlay__copy">Bomb rounds against bots or a friend. Buy, plant, defuse, first to 7.</p>
           <button class="play-button" type="button" data-mode="rounds"><span>NORMAL ROUNDS</span><small>5 v 5, FIRST TO 7</small></button>
           <button class="play-button" type="button" data-mode="freeroam"><span>FREEROAM</span><small>EXPLORE THE MAP</small></button>
+          <button class="play-button" type="button" data-mode="rounds" data-kind="dm"><span>DEATHMATCH</span><small>FREE FOR ALL, FIRST TO 25</small></button>
+          <button class="play-button" type="button" data-mode="rounds" data-kind="wingman"><span>WINGMAN</span><small>2 v 2, ONE SITE, FIRST TO 9</small></button>
+          <div class="difficulty"><button type="button" data-level="easy">EASY</button><button type="button" data-level="hard">HARD</button></div>
           <button id="resume" class="play-button" type="button" hidden><span>RESUME</span><small>ESC PAUSES</small></button>
           <button id="settings-button" class="play-button play-button--ghost" type="button"><span>SETTINGS</span><small>VOLUME, CONTROLS &amp; HUD</small></button>
+          <button id="quit" class="play-button play-button--ghost" type="button"><span>QUIT TO MENU</span></button>
           <a class="store-link" href="index.html#store">STORE: SKINS AND CASES</a>
           <div class="controls">
             <div><kbd>WASD</kbd><span>MOVE</span></div>

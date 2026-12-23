@@ -13,7 +13,7 @@ export function createTouchControls({ player, canvas }) {
   root.innerHTML = `
     <div class="t-stick"><i></i></div>
     <div class="t-slots">${[1, 2, 3, 4].map((n) => `<button data-tap="Digit${n}">${n}<small>${['GUN', 'PISTOL', 'KNIFE', 'NADE'][n - 1]}</small></button>`).join('')}</div>
-    <div class="t-top"><button data-pause>II</button><button data-tap="KeyB">BUY</button></div>
+    <div class="t-top"><button data-pause>II</button><button data-tap="KeyB">BUY</button><button data-hold="Tab">SCORE</button></div>
     <button class="t-fire" data-mouse="0">FIRE</button>
     <button class="t-aim" data-mouse="2">AIM</button>
     <button class="t-jump" data-hold="Space">JUMP</button>

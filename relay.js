@@ -1,8 +1,8 @@
 import { WebSocketServer } from 'ws';
 
 // What each side may send. Anything else is dropped, so a joiner cannot pose as the host.
-const FROM_HOST = new Set(['lobby', 'snap', 'event', 'shot', 'nade', 'act', 'reward', 'kill', 'correct', 'deny']);
-const FROM_GUEST = new Set(['hello', 'pick', 'join', 'state', 'hit', 'buy', 'act', 'shot', 'nade']);
+const FROM_HOST = new Set(['lobby', 'snap', 'event', 'shot', 'nade', 'act', 'reward', 'kill', 'correct', 'deny', 'chat']);
+const FROM_GUEST = new Set(['hello', 'pick', 'join', 'state', 'hit', 'buy', 'act', 'shot', 'nade', 'chat']);
 
 // Room relay on /mp. The first player in a room hosts; everyone else talks to the host.
 export function attachRelay(server) {
@@ -13,8 +13,13 @@ export function attachRelay(server) {
     const url = new URL(req.url, 'http://x');
     if (url.pathname !== '/mp') return;
     wss.handleUpgrade(req, socket, head, (ws) => {
-      const code = (url.searchParams.get('room') || '').slice(0, 8);
       ws.on('error', () => {}); // oversized or broken frames close this socket only
+      const clean = (key) => (url.searchParams.get(key) || '').replace(/[^\w-]/g, '').slice(0, 24);
+      if (url.searchParams.has('list')) {
+        ws.send(JSON.stringify([...rooms].filter(([, r]) => r.host).map(([c, r]) => ({ code: c, map: r.map, players: r.all.size }))));
+        return ws.close();
+      }
+      const code = clean('room').slice(0, 8);
       if (!rooms.has(code)) rooms.set(code, { host: null, all: new Map() });
       const room = rooms.get(code);
       if (room.all.size >= 2) return ws.close(4000, 'full');
@@ -23,7 +28,7 @@ export function attachRelay(server) {
       const isHost = url.searchParams.get('host') === '1' && !room.host;
       if (!isHost && !room.host && room.all.size) return ws.close(4000, 'full');
       room.all.set(id, ws);
-      if (isHost) room.host = id;
+      if (isHost) { room.host = id; room.map = clean('map'); }
       const send = (to, msg) => to?.readyState === 1 && to.send(JSON.stringify(msg));
       send(ws, { k: 'welcome', id, host: isHost, waiting: !room.host });
       if (isHost) for (const other of room.all.values()) if (other !== ws) send(other, { k: 'hosthere' });
