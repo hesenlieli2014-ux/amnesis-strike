@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Skin maker | Amnesis Strike</title>
+<title>Admin | Amnesis Strike</title>
 <style>
 :root{color-scheme:dark}
 body{margin:0;background:#171c21;color:#e8ecef;font:15px/1.5 system-ui,sans-serif}
@@ -19,9 +19,25 @@ img{display:block;width:100%;aspect-ratio:5/3;margin-bottom:12px}
 </style>
 </head>
 <body>
+<form onsubmit="return false">
+ <label>Admin key<input id="key" type="password"></label>
+ <label>Player ID for gifts (shown in their Store, yours is filled in)<input id="player" maxlength="6"></label>
+</form>
+<form id="give">
+ <h1>Give skins</h1>
+ <label>Skin<select id="skin"></select></label>
+ <img id="skin-preview" alt="Preview of the chosen skin">
+ <button>Give skin</button>
+ <p id="skin-msg" role="status"></p>
+</form>
+<form id="money">
+ <h1>Give credits</h1>
+ <label>Amount<input id="amount" type="number" min="1" max="100000" step="1" value="1000" required></label>
+ <button>Give credits</button>
+ <p id="money-msg" role="status"></p>
+</form>
 <form id="f">
  <h1>Skin maker</h1>
- <label>Admin key<input id="key" type="password" required></label>
  <label>Weapon<select id="weapon"></select></label>
  <label>Skin name<input id="name" maxlength="24" required></label>
  <label>Rarity<select id="tier"><option value="common">Common</option><option value="rare" selected>Rare</option><option value="legendary">Legendary</option></select></label>

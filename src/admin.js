@@ -1,7 +1,8 @@
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { DRACOLoader } from 'three/addons/loaders/DRACOLoader.js';
-import { WEAPONS, WEAPON_ORDER } from './game/weaponDefs.js';
-import { preview } from './game/thumbs.js';
+import { WEAPONS, WEAPON_ORDER, SKINS, KNIVES } from './game/weaponDefs.js';
+import { playerId } from './game/shop.js';
+import { preview, thumb } from './game/thumbs.js';
 
 const $ = (id) => document.getElementById(id);
 const SIZE = 1024;
@@ -112,6 +113,7 @@ async function call(method, query = '', body) {
 
 async function list() {
   const skins = await call('GET');
+  fillSkins(skins);
   $('list').replaceChildren(...skins.map((s) => {
     const row = document.createElement('li');
     const remove = document.createElement('button');
@@ -132,5 +134,42 @@ $('f').onsubmit = async (e) => {
   } catch (err) { $('msg').textContent = err.message; }
 };
 
+// Everything that can be given: built-in skins, plain case knives and the skins made here.
+function fillSkins(made) {
+  const chosen = $('skin').value;
+  const builtIn = WEAPON_ORDER.flatMap((w) => (SKINS[w] || [])
+    .filter((s) => !s.id.startsWith('custom_') && (s.id !== 'default' || KNIVES.includes(w)))
+    .map((s) => [w, s.id, s.id === 'default' ? 'Vanilla' : s.name]));
+  const all = [...builtIn, ...made.map((s) => [s.weapon, s.id, s.name])];
+  // A skin saved since this page opened is not in SKINS yet, and its picture needs to be.
+  for (const s of made) {
+    const skins = (SKINS[s.weapon] ||= []);
+    if (!skins.some((k) => k.id === s.id)) skins.push(s);
+  }
+  $('skin').replaceChildren(...all.map(([w, id, name]) => new Option(`${WEAPONS[w].name} | ${name}`, `${w}:${id}`)));
+  if (all.some(([w, id]) => `${w}:${id}` === chosen)) $('skin').value = chosen;
+  showSkin();
+}
+async function showSkin() {
+  const chosen = $('skin').value;
+  const shot = await thumb(chosen);
+  if (chosen === $('skin').value) $('skin-preview').src = shot;
+}
+$('skin').onchange = showSkin;
+$('player').value = playerId();
+
+async function give(gift, message, done) {
+  const player = $('player').value.trim().toUpperCase();
+  try {
+    const res = await fetch('/api/gifts', { method: 'POST', headers: { 'x-admin-key': $('key').value.trim() }, body: JSON.stringify({ player, ...gift }) });
+    const data = await res.json();
+    if (!res.ok) throw new Error(data.error);
+    $(message).textContent = `${done} to ${player}. They get it when they open the Store.`;
+  } catch (err) { $(message).textContent = err.message; }
+}
+$('give').onsubmit = (e) => { e.preventDefault(); give({ skin: $('skin').value }, 'skin-msg', 'Skin given'); };
+$('money').onsubmit = (e) => { e.preventDefault(); const credits = Number($('amount').value); give({ credits }, 'money-msg', `${credits} credits given`); };
+
+fillSkins([]);
 list().catch(() => {});
 refresh();

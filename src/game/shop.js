@@ -43,7 +43,12 @@ export async function claimGifts() {
   try {
     const gifts = await (await fetch(`/api/gifts?player=${playerId()}`, { cache: 'no-store' })).json();
     const d = load();
-    d.owned = [...new Set([...d.owned, ...gifts])];
+    d.claimed ||= [];
+    for (const gift of gifts) {
+      const [kind, amount] = gift.split(':');
+      if (kind !== 'credits') { if (!d.owned.includes(gift)) d.owned.push(gift); }
+      else if (!d.claimed.includes(gift)) { d.credits += Number(amount); d.claimed.push(gift); }
+    }
     save(d);
   } catch { /* no gift server */ }
 }

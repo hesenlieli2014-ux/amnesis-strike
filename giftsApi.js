@@ -2,7 +2,7 @@
 import { randomBytes } from 'node:crypto';
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
-import { WEAPONS, WEAPON_ORDER } from './src/game/weaponDefs.js';
+import { WEAPONS, WEAPON_ORDER, SKINS, KNIVES } from './src/game/weaponDefs.js';
 
 const here = (p) => fileURLToPath(new URL(p, import.meta.url));
 
@@ -29,10 +29,47 @@ export function giftsApi() {
   const readSkins = () => (existsSync(skinStore) ? JSON.parse(readFileSync(skinStore, 'utf8')) : []);
   const writeSkins = (list) => writeFileSync(skinStore, JSON.stringify(list));
 
+  // A gift is either one skin or an amount of credits.
+  function give(req, res) {
+    let body = '';
+    req.on('data', (chunk) => {
+      body += chunk;
+      if (body.length > 1000) req.destroy();
+    });
+    req.on('end', () => {
+      try {
+        const { player, skin, credits } = JSON.parse(body);
+        if (!/^[A-Z0-9]{6}$/.test(player)) return send(res, 400, { error: 'Check the player ID.' });
+        let gift = skin;
+        if (credits !== undefined) {
+          if (!Number.isInteger(credits) || credits < 1 || credits > 100000) return send(res, 400, { error: 'Give between 1 and 100000 credits.' });
+          gift = `credits:${credits}:${randomBytes(6).toString('hex')}`; // the ID lets each gift count once
+        } else {
+          const [weapon, id] = String(skin).split(':');
+          const real = (id === 'default' && KNIVES.includes(weapon)) || (id !== 'default' && SKINS[weapon]?.some((s) => s.id === id))
+            || readSkins().some((s) => s.weapon === weapon && s.id === id);
+          if (!real) return send(res, 400, { error: 'Check the skin.' });
+        }
+        const all = read();
+        all[player] = [...new Set([...(all[player] || []), gift])];
+        writeFileSync(store, JSON.stringify(all, null, 1));
+        send(res, 200, {});
+      } catch {
+        send(res, 400, { error: 'The gift could not be given.' });
+      }
+    });
+    return true;
+  }
+
   // Returns true when the request was for skins or gifts.
   return (req, res) => {
     const url = new URL(req.url, 'http://x');
     if (url.pathname === '/api/gifts' && req.method === 'GET') return send(res, 200, read()[url.searchParams.get('player')] || []);
+    if (url.pathname === '/api/gifts') {
+      if (req.method !== 'POST') return send(res, 405, { error: 'Not allowed.' });
+      if (req.headers['x-admin-key'] !== key) return send(res, 401, { error: 'Wrong admin key.' });
+      return give(req, res);
+    }
     if (url.pathname !== '/api/skins') return false;
     if (req.method === 'GET') return send(res, 200, readSkins());
     if (req.headers['x-admin-key'] !== key) return send(res, 401, { error: 'Wrong admin key.' });
