@@ -87,6 +87,9 @@ export function createMatch({ scene, map, player, hooks, createAgent }) {
     hooks.onKill?.(nameOf(killer), nameOf(victim), WEAPONS[gun]?.name ?? 'Grenade', head);
   }
   const anyCell = () => cells[Math.random() * cells.length | 0] ?? { pos: home };
+  // Deathmatch respawns happen around your own team's spawn.
+  const teamCell = (side) => { const near = cells.filter((c) => c.pos.distanceTo(spawns[side]) < 10); return near[Math.random() * near.length | 0] ?? anyCell(); };
+  const teamKills = (side) => [...board.values()].reduce((sum, r) => sum + (r.team === side ? r.k : 0), 0);
   let serial = 0; let seen = -1; // every round the host starts gets a new number
 
   const humans = new Map();
@@ -177,7 +180,7 @@ export function createMatch({ scene, map, player, hooks, createAgent }) {
       for (let n = side === team ? 1 : 0; (duel ? people.length || (n === 0 && side === team) : n < size || people.length) && near.length; n += 1) {
         if (duel && !people.length) continue;
         const spot = near.splice(Math.random() * near.length | 0, 1)[0];
-        addBot(side, kind === 'dm' ? anyCell() : spot);
+        addBot(side, spot);
         bots.at(-1).id = `${side}${n}`;
         const person = people.pop();
         const bot = bots.at(-1);
@@ -224,7 +227,7 @@ export function createMatch({ scene, map, player, hooks, createAgent }) {
   }
   function startRound() {
     round += 1; serial += 1; phase = 'buy'; timer = BUY_TIME; health = 100;
-    player.reset(kind === 'dm' ? anyCell().pos : spawns[team]);
+    player.reset(spawns[team]);
     if (team === 'ct') player.yaw = Math.PI;
     row('You', team).team = team;
     bomb = null; work = 0; action = '';
@@ -256,14 +259,19 @@ export function createMatch({ scene, map, player, hooks, createAgent }) {
     for (const old of bots.filter((b) => b.hp <= 0)) {
       if ((old.back = (old.back ?? 3) - dt) > 0) continue;
       scene.remove(old.mesh); old.agent.dispose?.(); bots.splice(bots.indexOf(old), 1);
-      addBot(old.team, anyCell());
+      addBot(old.team, teamCell(old.team));
       const bot = Object.assign(bots.at(-1), { id: old.id, name: old.name, gun: old.gun, w: old.w, nades: 1 });
       arm(bot, bot.w);
       send(bot, anyCell().pos, 3);
     }
-    if (health === 0 && (downFor += dt) > 3) { downFor = 0; health = 100; player.reset(anyCell().pos); hooks.onRespawn?.(); }
-    const top = [...board.values()].sort((a, b) => b.k - a.k)[0];
-    if (timer <= 0 || top?.k >= 25) { hooks.onEvent(`${top?.name ?? 'Nobody'} WINS DEATHMATCH`); endRound(top?.name === 'You'); }
+    if (health === 0 && (downFor += dt) > 3) { downFor = 0; health = 100; player.reset(teamCell(team).pos); hooks.onRespawn?.(); }
+    const own = teamKills(team); const foe = teamKills(enemySide());
+    if (timer <= 0 || Math.max(own, foe) >= 50) {
+      if (own >= foe) wins += 1; else losses += 1;
+      phase = 'end'; timer = 10;
+      hooks.onEvent(own === foe ? 'DRAW' : `${(own > foe ? team : enemySide()).toUpperCase()} WINS DEATHMATCH`);
+      hooks.onRoundEnd(own > foe, true);
+    }
   }
 
   // Sidestep left and right during a close fight, turning back at walls and ledges.
@@ -286,9 +294,9 @@ export function createMatch({ scene, map, player, hooks, createAgent }) {
   function updateBot(bot, dt) {
     const pos = bot.mesh.position;
     const eye = pos.clone().setY(pos.y + (bot.crouch ? 1.15 : 1.6));
-    const foes = bots.filter((b) => b !== bot && (kind === 'dm' || b.team !== bot.team) && b.hp > 0)
+    const foes = bots.filter((b) => b !== bot && b.team !== bot.team && b.hp > 0)
       .map((b) => ({ bot: b, at: b.mesh.position.clone().setY(b.mesh.position.y + 1.4) }));
-    if ((kind === 'dm' || bot.team !== team) && health > 0) foes.push({ bot: null, at: player.camera.position });
+    if (bot.team !== team && health > 0) foes.push({ bot: null, at: player.camera.position });
     foes.sort((a, b) => a.at.distanceToSquared(eye) - b.at.distanceToSquared(eye));
     // Only the three closest are ray-tested, to keep nine bots cheap.
     bot.alert = Math.max(0, (bot.alert || 0) - dt);
@@ -609,7 +617,7 @@ export function createMatch({ scene, map, player, hooks, createAgent }) {
     },
     label() {
       if (mode !== 'rounds') return 'FREEROAM';
-      if (kind === 'dm') { const s = Math.max(0, Math.ceil(timer)); return `DEATHMATCH // ${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')} // FIRST TO 25 // YOU ${board.get('You')?.k ?? 0}`; }
+      if (kind === 'dm') { const s = Math.max(0, Math.ceil(timer)); return `DEATHMATCH // ${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')} // FIRST TO 50 // CT ${teamKills('ct')} - ${teamKills('t')} T // YOU: ${team.toUpperCase()}`; }
       if (duel && !puppet && !humans.size) return 'WAITING FOR OPPONENT';
       const t = Math.max(0, Math.ceil(bomb && phase === 'live' ? bomb.fuse : timer));
       return `ROUND ${round} // ${bomb && phase === 'live' ? `BOMB ${bomb.site}` : phase.toUpperCase()} ${Math.floor(t / 60)}:${String(t % 60).padStart(2, '0')} // ${wins}-${losses} // ${team.toUpperCase()} ${alive(team).length + (health > 0 ? 1 : 0)} vs ${alive(enemySide()).length} // $${money}`;

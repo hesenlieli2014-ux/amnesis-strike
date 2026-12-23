@@ -238,13 +238,13 @@ function hurtAround(from, remote, by, radius, damageAt) {
       return;
     }
     if (by?.hitboxes) { // a bot's grenade
-      for (const bot of match.bots) if (bot !== by && bot.hp > 0 && (match.kind === 'dm' || bot.team !== by.team)) match.botBlast(by, bot, reached(chest(bot)));
-      if (match.kind === 'dm' || by.team !== match.team) match.botBlast(by, null, Math.round(reached(camera.position) * 0.6));
+      for (const bot of match.bots) if (bot !== by && bot.hp > 0 && bot.team !== by.team) match.botBlast(by, bot, reached(chest(bot)));
+      if (by.team !== match.team) match.botBlast(by, null, Math.round(reached(camera.position) * 0.6));
       return;
     }
     const joiner = net && !net.host;
     for (const bot of match.bots) {
-      if (bot.hp <= 0 || (match.kind !== 'dm' && bot.team === match.team)) continue;
+      if (bot.hp <= 0 || bot.team === match.team) continue;
       const amount = reached(bot.mesh.position.clone().add(new THREE.Vector3(0, 1, 0)));
       if (!amount) continue;
       showHitmarker();
@@ -401,12 +401,10 @@ function loadout() {
   try { saved = JSON.parse(localStorage.getItem('amnesis-loadout')) || {}; } catch { /* default */ }
   return { primary: WEAPONS[saved.primary]?.slot === 'primary' ? saved.primary : 'ak47', secondary: WEAPONS[saved.secondary]?.slot === 'secondary' ? saved.secondary : 'usps' };
 }
-// Deathmatch hands out the menu loadout and grenades for free.
-function armDeathmatch() {
-  Object.assign(owned, loadout());
+// Deathmatch: you keep what you bought when you respawn, with full ammo.
+function rearm() {
   WEAPON_ORDER.forEach(refill);
-  NADES.forEach((id) => { weaponState[id].magazine = !WEAPONS[id].team || WEAPONS[id].team === match.team ? 1 : 0; });
-  equipWeapon(owned.primary);
+  equipWeapon(owned.primary || owned.secondary);
 }
 const BUYABLE = ['usps', 'deagle', 'ak47', 'm4a4', 'm4a1s', 'ssg08', 'awp', ...NADES];
 
@@ -417,7 +415,7 @@ function refill(id) {
 
 function renderBuy() {
   const groups = { Pistols: ['usps', 'deagle'], Rifles: ['ak47', 'm4a4', 'm4a1s'], Snipers: ['ssg08', 'awp'], Grenades: NADES.filter((id) => !WEAPONS[id].team || WEAPONS[id].team === match.team) };
-  buyMenu.innerHTML = `<header><b>BUY MENU</b><strong>$${match.money}</strong><button data-close>✕</button></header><div class="buy-cols">${Object.entries(groups).map(([title, ids]) => `<section class="buy-group ${title === 'Grenades' ? 'buy-group--grenades' : ''}"><h4>${title}</h4>${ids.map((id) => {
+  buyMenu.innerHTML = `<header><b>BUY MENU</b><strong>$${match.kind === 'dm' ? '∞' : match.money}</strong><button data-close>✕</button></header><div class="buy-cols">${Object.entries(groups).map(([title, ids]) => `<section class="buy-group ${title === 'Grenades' ? 'buy-group--grenades' : ''}"><h4>${title}</h4>${ids.map((id) => {
     const w = WEAPONS[id];
     const have = w.slot === 'nade' ? weaponState[id].magazine > 0 : owned[w.slot] === id;
     const itemClass = [have ? 'is-on' : '', w.slot === 'nade' ? 'buy-item--grenade' : ''].filter(Boolean).join(' ');
@@ -506,7 +504,7 @@ const match = createMatch({
       dead = false;
       WEAPON_ORDER.forEach(refill);
       equipWeapon(owned.primary || owned.secondary);
-      if (match.kind === 'dm') { armDeathmatch(); showToast('DEATHMATCH — B CHANGES GUNS', 2500); return; }
+      if (match.kind === 'dm') { showToast('DEATHMATCH — PRESS B, ALL GUNS ARE FREE', 3000); return; }
       showToast('BUY PHASE — PRESS B', 2500);
     },
     onLive() { if (!buyMenu.hidden) closeBuy(); showToast('GO GO GO!'); playSound('go_beep'); playSound('go_voice'); },
@@ -524,7 +522,7 @@ const match = createMatch({
     },
     onHurt: () => triggerDamageFlash(),
     onKill: (...kill) => { killMessage(...kill); net?.event(`${kill[0]} killed ${kill[1]}`); },
-    onRespawn: () => armDeathmatch(),
+    onRespawn: () => rearm(),
     onBotNade: (origin, velocity, bot) => { grenades.throwNade(origin, velocity, true, bot, 'hegrenade'); net?.nade(origin, velocity, 'hegrenade'); },
     onEvent: (message) => { showToast(message, 2500); net?.event(message); },
     onBeep: () => { if (match.bomb) soundAt(match.bomb.fuse < 10 ? 'c4_beep_fast' : 'c4_beep', match.bomb.pos, 1, 60); },
@@ -801,7 +799,7 @@ function shoot() {
   const range = def.range || 80;
   const wall = map.castRay(rayOrigin, raycaster.ray.direction, range);
   raycaster.far = wall ? wall.distance : range;
-  const hit = raycaster.intersectObjects(match.bots.filter((bot) => bot.hp > 0 && (match.mode !== 'rounds' || match.kind === 'dm' || bot.team !== match.team)).flatMap((bot) => bot.hitboxes), false)[0];
+  const hit = raycaster.intersectObjects(match.bots.filter((bot) => bot.hp > 0 && (match.mode !== 'rounds' || bot.team !== match.team)).flatMap((bot) => bot.hitboxes), false)[0];
   const end = hit?.point ?? wall?.point ?? rayOrigin.clone().addScaledVector(direction, range);
 
   // tracer for guns

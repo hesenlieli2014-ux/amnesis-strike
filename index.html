@@ -126,7 +126,7 @@ const gear={primary:{ak47:"AK-47",m4a4:"M4A4",m4a1s:"M4A1-S",ssg08:"SSG 08",awp:
 function loadout(){
  let pick={primary:"ak47",secondary:"usps"};try{Object.assign(pick,JSON.parse(localStorage.getItem("amnesis-loadout")))}catch{}
  $("#load").onclick=null;
- $("#load").innerHTML="<h2>Loadout</h2><p>Used in Deathmatch and Freeroam.</p>"+Object.entries(gear).map(([s,l])=>`<h3>${s.toUpperCase()}</h3><div class="opts">${Object.entries(l).map(([id,n])=>`<button data-s="${s}" data-w="${id}" aria-selected="${pick[s]==id}"><img src="/assets/icons/${id}.svg" alt="" height="28"><br>${n}</button>`).join("")}</div>`).join("");
+ $("#load").innerHTML="<h2>Loadout</h2><p>Used in Freeroam.</p>"+Object.entries(gear).map(([s,l])=>`<h3>${s.toUpperCase()}</h3><div class="opts">${Object.entries(l).map(([id,n])=>`<button data-s="${s}" data-w="${id}" aria-selected="${pick[s]==id}"><img src="/assets/icons/${id}.svg" alt="" height="28"><br>${n}</button>`).join("")}</div>`).join("");
  document.querySelectorAll("[data-s]").forEach(b=>b.onclick=()=>{pick[b.dataset.s]=b.dataset.w;try{localStorage.setItem("amnesis-loadout",JSON.stringify(pick))}catch{}loadout()});
 }
 const feeds={u:"<p><h3>Bot economy</h3>Bots now buy their guns.</p><p><h3>Squad lobbies</h3>Invite friends with a room code.</p><p><h3>Gunplay fixes</h3>Tighter recoil and faster reloads.</p>",v:"<p><h3>v0.2 (current version)</h3>Your build is up to date.</p>"};
