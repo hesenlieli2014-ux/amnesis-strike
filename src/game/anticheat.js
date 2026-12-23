@@ -8,7 +8,7 @@ const NADE_SPEED = 28;
 
 export const isVector = (a) => Array.isArray(a) && a.length === 3 && a.every(Number.isFinite);
 export const newWallet = () => ({ money: 800, primary: null, secondary: 'usps', nades: {}, dead: false });
-export const owns = (w, gun) => gun === 'knife_karambit' || w.primary === gun || w.secondary === gun;
+export const owns = (w, gun) => WEAPONS[gun]?.class === 'knife' || w.primary === gun || w.secondary === gun;
 
 export function resetTracking(bot, now) {
   Object.assign(bot, { budget: 1, movedAt: now, hover: 0, credit: 1, shotAt: now, spawn: bot.spawn ?? bot.mesh.position.clone() });

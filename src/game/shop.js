@@ -1,5 +1,5 @@
 // Saved skin inventory and credits, shared by the menu store and the game.
-import { SKINS } from './weaponDefs.js';
+import { SKINS, KNIVES } from './weaponDefs.js';
 
 const KEY = 'amnesis-skins';
 export function load() {
@@ -11,6 +11,18 @@ export function save(data) { try { localStorage.setItem(KEY, JSON.stringify(data
 export function skinFor(weapon) {
   const id = load().equipped[weapon];
   return SKINS[weapon]?.find((s) => s.id === id) || SKINS[weapon]?.[0];
+}
+// The knife on key 3: the case knife that is equipped, or else the team's normal one.
+export function knifeFor(team) {
+  const d = load();
+  const id = d.equipped.knife;
+  if (KNIVES.includes(id) && d.owned.some((item) => item.startsWith(`${id}:`))) return id;
+  return team === 't' ? 'knife_t' : 'knife_ct';
+}
+// Only one case knife can be equipped at a time.
+export function equipItem(d, weapon, skin) {
+  d.equipped[weapon] = skin;
+  if (KNIVES.includes(weapon)) d.equipped.knife = weapon;
 }
 export function earn(amount) { const d = load(); d.credits += amount; save(d); }
 

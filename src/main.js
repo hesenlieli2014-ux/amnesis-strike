@@ -183,6 +183,7 @@ for (const id of WEAPON_ORDER) {
 }
 
 for (const id of NADES) weaponState[id] = { magazine: 0, reserve: 0 };
+for (const id of ['knife_ct', 'knife_t']) weaponState[id] = { magazine: Infinity, reserve: Infinity };
 
 const nadeLoader = new GLTFLoader().setDRACOLoader(new DRACOLoader().setDecoderPath('/libs/draco/').setDecoderConfig({ type: 'js' }));
 const nadeModels = Object.fromEntries(await Promise.all(NADES.map(async (id) => [id, (await nadeLoader.loadAsync(WEAPONS[id].model)).scene])));
@@ -916,7 +917,7 @@ document.addEventListener('keydown', (event) => {
   const digit = event.code.startsWith('Digit') ? Number(event.code.slice(5)) : 0;
   if (digit >= 1 && digit <= 4) selectSlot(digit);
   if (event.code === 'KeyG') selectSlot(4);
-  if (event.code === 'KeyV' && currentWeaponId !== 'knife_karambit') equipWeapon('knife_karambit');
+  if (event.code === 'KeyV' && currentWeaponId !== shop.knifeFor(team)) equipWeapon(shop.knifeFor(team));
   if (event.code === 'KeyQ') {
     const list = [1, 2, 3].flatMap(slotWeapons);
     equipWeapon(list[(list.indexOf(currentWeaponId) + 1) % list.length]);
@@ -926,7 +927,7 @@ document.addEventListener('keydown', (event) => {
 // 1 rifles/snipers, 2 pistols, 3 knife, 4 grenades. Pressing again cycles within the slot.
 function slotWeapons(slot) {
   if (slot === 4) return NADES.filter((id) => weaponState[id].magazine > 0);
-  if (slot === 3) return ['knife_karambit'];
+  if (slot === 3) return [shop.knifeFor(team)];
   const kind = slot === 1 ? 'primary' : 'secondary';
   if (match.mode === 'rounds') return owned[kind] ? [owned[kind]] : [];
   return WEAPON_ORDER.filter((id) => WEAPONS[id].slot === kind);

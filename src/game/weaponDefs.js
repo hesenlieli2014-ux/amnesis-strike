@@ -1,4 +1,4 @@
-export const WEAPON_ORDER = ['ak47', 'm4a4', 'm4a1s', 'awp', 'ssg08', 'deagle', 'usps', 'knife_karambit'];
+export const WEAPON_ORDER = ['ak47', 'm4a4', 'm4a1s', 'awp', 'ssg08', 'deagle', 'usps', 'knife_karambit', 'knife_m9', 'knife_butterfly'];
 
 export const WEAPONS = {
   ak47: {
@@ -140,6 +140,16 @@ WEAPONS.ssg08 = {
   model: '/assets/weapons/clutcher/ssg08.glb', rig: '/assets/weapons/vm/ssg08.glb',
 };
 
+for (const [id, name, hud] of [['knife_m9', 'M9 Bayonet', 'M9 BAYONET'], ['knife_butterfly', 'Butterfly Knife', 'BUTTERFLY']]) {
+  WEAPONS[id] = { ...WEAPONS.knife_karambit, id, name, hud, model: `/assets/weapons/clutcher/${id}.glb`, rig: `/assets/weapons/vm/${id}.glb` };
+}
+export const KNIVES = ['knife_karambit', 'knife_m9', 'knife_butterfly']; // only from cases
+
+// The free knife every player starts with, one per team. Not in WEAPON_ORDER, so never in the store.
+for (const id of ['knife_ct', 'knife_t']) {
+  WEAPONS[id] = { ...WEAPONS.knife_karambit, id, name: 'Knife', hud: 'KNIFE', model: `/assets/weapons/clutcher/${id}.glb`, rig: `/assets/weapons/vm/${id}.glb` };
+}
+
 export const SKINS = {
   ak47: [
     { id: 'default', name: 'Default', color: null },
@@ -172,6 +182,15 @@ export const SKINS = {
   knife_karambit: [
     { id: 'default', name: 'Default', color: null },
     { id: 'knife_karambit_prism', name: 'Prism', color: '/assets/skins/knife_karambit_prism/pattern.webp', price: 500 },
+  ],
+  knife_m9: [
+    { id: 'default', name: 'Default', color: null },
+    { id: 'knife_m9_dark_ice', name: 'Dark Ice', color: '/assets/skins/knife_m9_dark_ice/color.webp', price: 500 },
+  ],
+  knife_butterfly: [
+    { id: 'default', name: 'Default', color: null },
+    { id: 'knife_butterfly_amethyst', name: 'Amethyst', color: '/assets/skins/knife_butterfly_amethyst/color.webp', price: 500 },
+    { id: 'knife_butterfly_gradient', name: 'Gradient', color: '/assets/skins/knife_butterfly_gradient/color.webp', price: 500 },
   ],
 };
 

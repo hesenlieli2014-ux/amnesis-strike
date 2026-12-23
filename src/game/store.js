@@ -1,15 +1,16 @@
-import { SKINS, WEAPONS, WEAPON_ORDER } from './weaponDefs.js';
-import { load, save, playerId, claimGifts } from './shop.js';
+import { SKINS, WEAPONS, WEAPON_ORDER, KNIVES } from './weaponDefs.js';
+import { load, save, playerId, claimGifts, equipItem } from './shop.js';
 import { fillThumbs } from './thumbs.js';
 import { openReel } from './caseReel.js';
 
 const RARITY = { common: ['#4b69ff', 70], rare: ['#d32ce6', 24], legendary: ['#eb4b4b', 6] };
-const TIER = { awp_serpentine: 'legendary', ak47_aurora_sky: 'legendary', knife_karambit_prism: 'legendary', awp_crimson_ripple: 'rare', m4a4_power_on: 'rare', ak47_dark_ice: 'rare', usps_emerald_shard: 'rare' };
-const ALL = WEAPON_ORDER.flatMap((w) => (SKINS[w] || []).filter((s) => s.id !== 'default').map((s) => ({ ...s, w, tier: TIER[s.id] || 'common' })));
+const TIER = { awp_serpentine: 'legendary', ak47_aurora_sky: 'legendary', knife_karambit_prism: 'legendary', knife_m9_dark_ice: 'legendary', knife_butterfly_amethyst: 'legendary', knife_butterfly_gradient: 'legendary', awp_crimson_ripple: 'rare', m4a4_power_on: 'rare', ak47_dark_ice: 'rare', usps_emerald_shard: 'rare' };
+const ALL = WEAPON_ORDER.flatMap((w) => (SKINS[w] || []).filter((s) => s.id !== 'default' || KNIVES.includes(w)).map((s) => ({ ...s, name: s.id === 'default' ? 'Vanilla' : s.name, w, tier: TIER[s.id] || 'common' })));
 const CASES = [
   { id: 'rifle', name: 'Rifle Case', price: 300, weapons: ['ak47', 'm4a4', 'm4a1s'] },
   { id: 'sniper', name: 'Sniper Case', price: 250, weapons: ['awp', 'ssg08'] },
-  { id: 'elite', name: 'Elite Case', price: 450, weapons: ['usps', 'knife_karambit', 'awp', 'ak47'] },
+  { id: 'knife', name: 'Knife Case', price: 600, weapons: KNIVES },
+  { id: 'elite', name: 'Elite Case', price: 450, weapons: ['usps', 'knife_karambit', 'knife_m9', 'knife_butterfly', 'awp', 'ak47'] },
 ];
 const label = (s) => `${WEAPONS[s.w].hud} | ${s.name}`;
 const card = (s, extra = '') => `<div class="st-item" style="border-color:${RARITY[s.tier][0]}"><img data-thumb="${s.w}:${s.id}" alt=""><b>${label(s)}</b>${extra}</div>`;
@@ -32,8 +33,8 @@ export function renderStore(el) {
         const pool = ALL.filter((s) => c.weapons.includes(s.w));
         return `<div class="st-item"><h3>${c.name}</h3><small>${pool.map((s) => `<i style="color:${RARITY[s.tier][0]}">${label(s)}</i>`).join('<br>')}</small><button data-case="${c.id}" ${d.credits < c.price ? 'disabled' : ''}>OPEN ${c.price} CR</button></div>`;
       }).join('')}</div>`
-      : `<div class="st-grid">${ALL.map((s) => {
-        const on = d.equipped[s.w] === s.id;
+      : `<div class="st-grid">${ALL.filter((s) => !KNIVES.includes(s.w) || has(s)).map((s) => {
+        const on = d.equipped[s.w] === s.id && (!KNIVES.includes(s.w) || d.equipped.knife === s.w);
         const price = { common: 500, rare: 900, legendary: 1800 }[s.tier];
         return card(s, `<button data-skin="${s.w}:${s.id}" data-price="${price}" ${!has(s) && d.credits < price ? 'disabled' : ''}>${on ? 'UNEQUIP' : has(s) ? 'EQUIP' : `BUY ${price} CR`}</button>`);
       }).join('')}</div>`;
@@ -52,7 +53,10 @@ export function renderStore(el) {
         if (d.credits < +b.dataset.price) return;
         d.credits -= +b.dataset.price;
         d.owned.push(id);
-        d.equipped[w] = s;
+        equipItem(d, w, s);
+      } else if (KNIVES.includes(w)) {
+        if (d.equipped.knife === w && d.equipped[w] === s) delete d.equipped.knife; // back to the normal knife
+        else equipItem(d, w, s);
       } else d.equipped[w] = d.equipped[w] === s ? 'default' : s;
       save(d); draw(); return;
     }
@@ -81,7 +85,7 @@ export function renderStore(el) {
       price: box.price,
       canAgain: () => load().credits >= box.price,
       again: () => open(box),
-      equip: () => { const now = load(); now.equipped[win.w] = win.id; save(now); draw(); },
+      equip: () => { const now = load(); equipItem(now, win.w, win.id); save(now); draw(); },
     });
   }
   draw();
