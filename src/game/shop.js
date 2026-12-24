@@ -6,7 +6,7 @@ const KEY = 'amnesis-skins';
 // Skins made on the admin page join the built-in ones before anything reads SKINS.
 const PRICE = { common: 300, rare: 500, legendary: 800 };
 try {
-  const made = await (await fetch('/api/skins', { cache: 'no-store', signal: AbortSignal.timeout(4000) })).json();
+  const made = await (await fetch('/api/skins', { cache: 'no-store', signal: AbortSignal.timeout(15000) })).json();
   for (const { weapon, ...skin } of made) (SKINS[weapon] ||= [{ id: 'default', name: 'Default', color: null }]).push({ ...skin, price: PRICE[skin.tier] });
 } catch { /* no skin server */ }
 export function load() {

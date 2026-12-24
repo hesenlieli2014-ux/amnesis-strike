@@ -9,13 +9,16 @@ const ALL = WEAPON_ORDER.flatMap((w) => (SKINS[w] || []).filter((s) => s.id !== 
 const CASES = [
   { id: 'rifle', name: 'Rifle Case', price: 300, weapons: ['ak47', 'm4a4', 'm4a1s'] },
   { id: 'sniper', name: 'Sniper Case', price: 250, weapons: ['awp', 'ssg08'] },
-  { id: 'knife', name: 'Knife Case', price: 600, weapons: KNIVES },
-  { id: 'elite', name: 'Elite Case', price: 450, weapons: ['usps', 'knife_karambit', 'knife_m9', 'knife_butterfly', 'awp', 'ak47'] },
+  { id: 'elite', name: 'Elite Case', price: 450, weapons: ['usps', 'knife_karambit', 'knife_m9', 'knife_butterfly', 'knife_talon', 'awp', 'ak47'] },
 ];
 const label = (s) => `${WEAPONS[s.w].hud} | ${s.name}`;
 const card = (s, extra = '') => `<div class="st-item" style="border-color:${RARITY[s.tier][0]}"><img data-thumb="${s.w}:${s.id}" alt=""><b>${label(s)}</b>${extra}</div>`;
 
-function roll(pool) {
+const KNIFE_CHANCE = 0.01; // 1 in 100 openings of a case that holds knives
+function roll(all) {
+  const knives = all.filter((s) => KNIVES.includes(s.w));
+  const guns = all.filter((s) => !KNIVES.includes(s.w));
+  const pool = knives.length && (!guns.length || Math.random() < KNIFE_CHANCE) ? knives : guns;
   const tiers = Object.keys(RARITY).filter((t) => pool.some((s) => s.tier === t));
   let n = Math.random() * tiers.reduce((a, t) => a + RARITY[t][1], 0);
   const tier = tiers.find((t) => (n -= RARITY[t][1]) < 0) || tiers[0];
@@ -31,7 +34,7 @@ export function renderStore(el) {
     const body = tab === 'cases'
       ? `<div class="st-grid">${CASES.map((c) => {
         const pool = ALL.filter((s) => c.weapons.includes(s.w));
-        return `<div class="st-item"><h3>${c.name}</h3><small>${pool.map((s) => `<i style="color:${RARITY[s.tier][0]}">${label(s)}</i>`).join('<br>')}</small><button data-case="${c.id}" ${d.credits < c.price ? 'disabled' : ''}>OPEN ${c.price} CR</button></div>`;
+        return `<div class="st-item"><h3>${c.name}</h3>${pool.some((s) => KNIVES.includes(s.w)) ? `<p>Knife chance: ${KNIFE_CHANCE * 100}%</p>` : ''}<small>${pool.map((s) => `<i style="color:${RARITY[s.tier][0]}">${label(s)}</i>`).join('<br>')}</small><button data-case="${c.id}" ${d.credits < c.price ? 'disabled' : ''}>OPEN ${c.price} CR</button></div>`;
       }).join('')}</div>`
       : `<div class="st-grid">${ALL.filter((s) => !KNIVES.includes(s.w) || has(s)).map((s) => {
         const on = d.equipped[s.w] === s.id && (!KNIVES.includes(s.w) || d.equipped.knife === s.w);
