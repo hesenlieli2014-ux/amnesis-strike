@@ -29,7 +29,7 @@ function list(group, ownedOnly) {
       if (ownedOnly && !has) continue;
       const base = w === 'knife_ct' ? 'CT knife' : w === 'knife_t' ? 'T knife' : WEAPONS[w].name;
       const skin = s.id !== 'default' ? s.name : KNIVES.includes(w) ? 'Vanilla' : '';
-      items.push({ key, w, url: s.color, name: skin ? `${base} | ${skin}` : base, has });
+      items.push({ key, w, url: s.color, preview: s.preview, previewModel: s.previewModel, name: skin ? `${base} | ${skin}` : base, has });
     }
   }
   return items;
@@ -92,7 +92,9 @@ export function openWeaponViewer(startKey) {
     $('p').textContent = 'Loading...';
     draw();
     try {
-      const [gltf, tex] = await Promise.all([loader.loadAsync(WEAPONS[item.w].model), item.url ? new THREE.TextureLoader().loadAsync(item.url) : null]);
+      // Community skins use their own exported, textured 3D mesh rather than a flat image plane.
+      const modelPath = item.previewModel || WEAPONS[item.w].model;
+      const [gltf, tex] = await Promise.all([loader.loadAsync(modelPath), item.url && !item.previewModel ? new THREE.TextureLoader().loadAsync(item.url) : null]);
       const model = gltf.scene;
       if (mine !== token) { dispose(model); tex?.dispose(); return; }
       if (tex) { tex.flipY = false; tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 8; }
@@ -119,7 +121,7 @@ export function openWeaponViewer(startKey) {
       spinner.clear();
       spinner.add(holder);
       reset();
-      $('p').textContent = item.has ? '' : 'Preview only, you do not own this one';
+      $('p').textContent = item.previewModel ? '3D skin model · drag to rotate' : item.has ? '' : 'Preview only, you do not own this one';
     } catch (e) {
       console.warn('[weapon viewer]', item.key, e);
       if (mine === token) $('p').textContent = 'Could not load this weapon. Pick it again to retry.';
