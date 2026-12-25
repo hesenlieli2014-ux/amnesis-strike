@@ -2,9 +2,10 @@ import { SKINS, WEAPONS, WEAPON_ORDER, KNIVES } from './weaponDefs.js';
 import { load, save, playerId, claimGifts, equipItem } from './shop.js';
 import { fillThumbs } from './thumbs.js';
 import { openReel } from './caseReel.js';
+import { openKnifeViewer } from './knifeViewer.js';
 
 const RARITY = { common: ['#4b69ff', 70], rare: ['#d32ce6', 24], legendary: ['#eb4b4b', 6] };
-const TIER = { awp_serpentine: 'legendary', ak47_aurora_sky: 'legendary', knife_karambit_prism: 'legendary', knife_m9_dark_ice: 'legendary', knife_butterfly_amethyst: 'legendary', knife_butterfly_gradient: 'legendary', awp_crimson_ripple: 'rare', m4a4_power_on: 'rare', ak47_dark_ice: 'rare', usps_emerald_shard: 'rare' };
+const TIER = { awp_serpentine: 'legendary', ak47_aurora_sky: 'legendary', knife_karambit_prism: 'legendary', knife_m9_dark_ice: 'legendary', knife_butterfly_amethyst: 'legendary', knife_butterfly_gradient: 'legendary', awp_crimson_ripple: 'rare', m4a4_power_on: 'rare', ak47_dark_ice: 'rare', usps_emerald_shard: 'rare', knife_push_emerald: 'legendary' };
 const ALL = WEAPON_ORDER.flatMap((w) => (SKINS[w] || []).filter((s) => s.id !== 'default' || KNIVES.includes(w)).map((s) => ({ ...s, name: s.id === 'default' ? 'Vanilla' : s.name, w, tier: s.tier || TIER[s.id] || 'common' })));
 const CASES = [
   { id: 'rifle', name: 'Rifle Case', price: 300, weapons: ['ak47', 'm4a4', 'm4a1s'] },
@@ -39,9 +40,9 @@ export function renderStore(el) {
       : `<div class="st-grid">${ALL.filter((s) => !KNIVES.includes(s.w) || has(s)).map((s) => {
         const on = d.equipped[s.w] === s.id && (!KNIVES.includes(s.w) || d.equipped.knife === s.w);
         const price = { common: 500, rare: 900, legendary: 1800 }[s.tier];
-        return card(s, `<button data-skin="${s.w}:${s.id}" data-price="${price}" ${!has(s) && d.credits < price ? 'disabled' : ''}>${on ? 'UNEQUIP' : has(s) ? 'EQUIP' : `BUY ${price} CR`}</button>`);
+        return card(s, `<button data-skin="${s.w}:${s.id}" data-price="${price}" ${!has(s) && d.credits < price ? 'disabled' : ''}>${on ? 'UNEQUIP' : has(s) ? 'EQUIP' : `BUY ${price} CR`}</button>${KNIVES.includes(s.w) ? `<button data-view="${s.w}:${s.id}">VIEW IN 3D</button>` : ''}`);
       }).join('')}</div>`;
-    el.innerHTML = `<h2>Store <span>${d.credits} CR</span></h2><div class="opts"><button data-tab="cases" aria-selected="${tab === 'cases'}">Cases</button><button data-tab="skins" aria-selected="${tab === 'skins'}">Skins</button></div>${body}<p><small>Credits are earned in game: 100 per kill, 300 per round won.<br>Your player ID: <b>${playerId()}</b></small></p>`;
+    el.innerHTML = `<h2>Store <span>${d.credits} CR</span></h2><div class="opts"><button data-tab="cases" aria-selected="${tab === 'cases'}">Cases</button><button data-tab="skins" aria-selected="${tab === 'skins'}">Skins</button><button data-view="">View knives in 3D</button></div>${body}<p><small>Credits are earned in game: 100 per kill, 300 per round won.<br>Your player ID: <b>${playerId()}</b></small></p>`;
     fillThumbs(el);
   };
   el.onclick = (event) => {
@@ -49,6 +50,7 @@ export function renderStore(el) {
     if (!b) return;
     const d = load();
     if (b.dataset.tab) { tab = b.dataset.tab; draw(); return; }
+    if (b.dataset.view !== undefined) { openKnifeViewer(b.dataset.view); return; }
     if (b.dataset.skin) {
       const id = b.dataset.skin;
       const [w, s] = id.split(':');

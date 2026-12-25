@@ -195,6 +195,7 @@ export const SKINS = {
   ],
   knife_push: [
     { id: 'default', name: 'Default', color: null },
+    { id: 'knife_push_emerald', name: 'Emerald', color: '/assets/skins/knife_push_emerald/color.webp', price: 500 },
   ],
   knife_butterfly: [
     { id: 'default', name: 'Default', color: null },
