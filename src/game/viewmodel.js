@@ -361,8 +361,19 @@ export async function createViewmodel() {
     // attached to the ordinary weapon_offset anchor.
     if (def.bindAll) {
       bindDual(gun, bones);
-    } else if (def.id === 'molotov') {
-      bindMolotov(gun, bones);
+    } else if (def.id === 'knife_printstream_butterfly') {
+      // This imported Printstream GLB has its own 10-bone skeleton and does
+      // not contain the game's weapon_offset bone. Keep its skeleton intact,
+      // but parent it to the first-person rig's weapon anchor so it follows
+      // the player's hand instead of remaining at the GLB scene origin.
+      const weaponAnchor = bones.get('weapon_offset');
+      if (!weaponAnchor) throw new Error('Printstream Butterfly viewmodel is missing weapon_offset anchor');
+      const modelSpace = new THREE.Group();
+      modelSpace.matrixAutoUpdate = false;
+      modelSpace.matrix.copy(GUN_TO_RIG);
+      modelSpace.matrixWorldNeedsUpdate = true;
+      modelSpace.add(gun);
+      weaponAnchor.add(modelSpace);
     } else if (def.class === 'grenade') {
       const upright = new THREE.Matrix4().set(-1, 0, 0, 0, 0, 0, 1, 0, 0, 1, 0, 0, 0, 0, 0, 1);
       gun.applyMatrix4(GUN_TO_RIG.clone().multiply(upright));
@@ -382,7 +393,7 @@ export async function createViewmodel() {
     root.add(rig, arms, gloves);
     // The Molotov's skinned weapon model is now bound to bones in `rig`, so
     // it must be present as a sibling in the same viewmodel coordinate space.
-    if (def.class !== 'grenade' || def.id === 'molotov') root.add(gun);
+    if ((def.class !== 'grenade' || def.id === 'molotov') && def.id !== 'knife_printstream_butterfly') root.add(gun);
     pivot.add(root);
     const clips = rigGltf.animations || [];
 
