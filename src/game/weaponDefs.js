@@ -141,8 +141,10 @@ WEAPONS.ssg08 = {
 };
 
 for (const [id, name, hud] of [['knife_m9', 'M9 Bayonet', 'M9 BAYONET'], ['knife_butterfly', 'Butterfly Knife', 'BUTTERFLY'], ['knife_talon', 'Talon Knife', 'TALON'], ['knife_push', 'Shadow Daggers', 'DAGGERS']]) {
-  WEAPONS[id] = { ...WEAPONS.knife_karambit, id, name, hud, model: `/assets/weapons/clutcher/${id}.glb`, rig: `/assets/weapons/vm/${id}.glb` };
+  WEAPONS[id] = { ...WEAPONS.knife_karambit, id, name, hud, model: id === 'knife_butterfly' ? '/assets/weapons/skins/printstream_butterfly_knife.glb' : `/assets/weapons/clutcher/${id}.glb`, rig: `/assets/weapons/vm/${id}.glb` };
 }
+WEAPONS.knife_butterfly.printstreamButterfly = true;
+
 export const KNIVES = ['knife_karambit', 'knife_m9', 'knife_butterfly', 'knife_talon', 'knife_push']; // only from cases
 
 // Dual daggers: every bone of the model follows the rig's bone of the same name, one blade per hand.
@@ -150,7 +152,15 @@ WEAPONS.knife_push.bindAll = true;
 
 // The free knife every player starts with, one per team. Not in WEAPON_ORDER, so never in the store.
 for (const id of ['knife_ct', 'knife_t']) {
-  WEAPONS[id] = { ...WEAPONS.knife_karambit, id, name: 'Knife', hud: 'KNIFE', model: `/assets/weapons/clutcher/${id}.glb`, rig: `/assets/weapons/vm/${id}.glb` };
+  WEAPONS[id] = {
+    ...WEAPONS.knife_karambit,
+    id,
+    name: 'Butterfly Knife',
+    hud: 'BUTTERFLY',
+    model: '/assets/weapons/skins/printstream_butterfly_knife.glb',
+    rig: '/assets/weapons/vm/knife_butterfly.glb',
+    printstreamButterfly: true,
+  };
 }
 
 export const SKINS = {
