@@ -305,7 +305,7 @@ export async function createViewmodel() {
     const kit = TEAMS[team];
     const token = ++equipToken;
     const [rigGltf, gunGltf, bodyGltf, agentGltf, glovesGltf, skinTex] = await Promise.all([
-      loadGltf(def.rig), loadGltf(def.model), loadGltf(`/assets/weapons/agents/${kit.body}.glb`), loadGltf(`/assets/weapons/agents/${kit.rig}.glb`), loadGltf(`/assets/weapons/agents/${kit.gloves}.glb`), loadTexture(skinDef?.color),
+      loadGltf(def.rig), loadGltf(skinDef?.previewModel || def.model), loadGltf(`/assets/weapons/agents/${kit.body}.glb`), loadGltf(`/assets/weapons/agents/${kit.rig}.glb`), loadGltf(`/assets/weapons/agents/${kit.gloves}.glb`), loadTexture(skinDef?.color),
     ]);
     if (token !== equipToken) return { cancelled: true };
 
@@ -347,7 +347,15 @@ export async function createViewmodel() {
     // The Molotov model is skinned to a different bone layout, so retarget it
     // to its own viewmodel rig. Other grenade models are static and can be
     // attached to the ordinary weapon_offset anchor.
-    if (def.bindAll) {
+    if (skinDef?.previewModel) {
+      // Community knife skins are complete static meshes. Keep the original rig
+      // for draw/idle/slash animations, but attach the textured mesh to its animated weapon anchor.
+      const weaponAnchor = bones.get('weapon_offset');
+      if (!weaponAnchor) throw new Error(`${def.name} viewmodel is missing weapon_offset anchor`);
+      const fit = new THREE.Matrix4().makeScale(0.08, 0.08, 0.08);
+      gun.applyMatrix4(GUN_TO_RIG.clone().multiply(fit));
+      weaponAnchor.add(gun);
+    } else if (def.bindAll) {
       bindDual(gun, bones);
     } else if (def.id === 'molotov') {
       bindMolotov(gun, bones);

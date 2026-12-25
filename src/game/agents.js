@@ -33,11 +33,12 @@ const load = (url) => { if (!cache.has(url)) cache.set(url, loader.loadAsync(url
 // The same model and skin the first-person view shows, ready to pin to an agent's hand.
 async function buildHeld(id, skin) {
   const def = WEAPONS[id];
-  const [gun, vm, texture] = await Promise.all([load(def.model), load(def.rig), loadTexture(skin?.color)]);
+  const [gun, vm, texture] = await Promise.all([load(skin?.previewModel || def.model), load(def.rig), loadTexture(skin?.color)]);
   const source = clone(gun.scene);
   cloneMaterials(source);
   ensureVisibleMaterials(source);
   if (texture) applySkinTexture(source, texture);
+  if (skin?.previewModel) source.scale.setScalar(0.08);
   let rig = vm.scene;
   if (def.bindAll) {
     // Daggers: pose a copy of the rig as it idles, to read where each one sits in its hand.
