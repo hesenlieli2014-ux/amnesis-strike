@@ -1,0 +1,166 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Amnesis Strike main menu</title>
+<meta name="claude:search" content="A clickable main menu for Amnesis Strike, a tactical shooter, with tabs, updates and version panel, map selection, play button and multiplayer lobby. The background landscape changes with the chosen map.">
+<link href="https://fonts.googleapis.com/css2?family=Oswald:wght@700&family=Nunito:wght@600;800&display=swap" rel="stylesheet">
+<style>
+:root{box-sizing:border-box;--ink:#17213f;--panel:#fffdf6;--soft:#e8e9f3;--go:#ffc531;--blue:#3d63dd;color-scheme:light;padding:env(safe-area-inset-top,0) 0 env(safe-area-inset-bottom,0)}
+@media(prefers-color-scheme:dark){:root:not([data-theme=light]){--ink:#eef0ff;--panel:#1d2547;--soft:#2c3660;color-scheme:dark}}
+:root[data-theme=dark]{--ink:#eef0ff;--panel:#1d2547;--soft:#2c3660;color-scheme:dark}
+*{box-sizing:inherit;margin:0}
+html,body{height:100%}
+body{font:600 15px Nunito,system-ui,sans-serif;color:var(--ink);background:var(--panel)}
+canvas{position:fixed;inset:0;width:100%;height:100%}
+main{position:relative;height:100%;min-height:560px;display:grid;gap:16px;padding:16px;grid-template:auto 1fr/280px 1fr 320px}
+nav{grid-column:1/-1;justify-self:center;display:flex;flex-wrap:wrap;justify-content:center}
+button{font:inherit;color:inherit;cursor:pointer;border:3px solid #17213f;background:var(--panel);border-radius:12px;box-shadow:0 5px 0 #17213f}
+button:hover{filter:brightness(1.08);translate:0 -2px}
+button:active{translate:0 4px;box-shadow:0 1px 0 #17213f}
+button:focus-visible{outline:4px solid #fff;outline-offset:2px}
+[aria-selected=true]{background:var(--blue);color:#fff}
+nav button{font:20px "Lilita One",sans-serif;padding:8px 24px;border-radius:0;margin-left:-3px}
+nav button:first-child{border-radius:12px 0 0 12px}nav button:last-child{border-radius:0 12px 12px 0}
+.box{background:var(--panel);border:3px solid #17213f;border-radius:16px;box-shadow:0 6px 0 #17213f;padding:14px}
+aside{display:flex;flex-direction:column;gap:18px;min-height:0;padding-bottom:6px}
+.news{flex:1;overflow:auto;min-height:0}
+.sw{display:flex;gap:8px;margin-bottom:12px}.sw button{flex:1;padding:6px}
+h2,h3{font-family:"Lilita One",sans-serif;font-weight:400}
+.news p{padding:10px 0;border-bottom:2px solid var(--soft)}.news h3{font-size:18px}
+.bar{height:12px;background:var(--soft);border-radius:9px;margin:8px 0;overflow:hidden}
+.bar i{display:block;height:100%;width:60%;background:var(--blue)}
+section{align-self:start;padding:4vh 2vw;color:#fff;text-shadow:0 3px 0 #17213f}
+h1{font:400 clamp(44px,7vw,100px)/.95 "Lilita One",sans-serif;-webkit-text-stroke:8px #17213f;paint-order:stroke fill}
+section p{font-size:20px;margin-top:14px;text-shadow:0 2px 6px #000}
+.right{justify-content:flex-end}
+#play{font:52px "Lilita One",sans-serif;padding:32px;background:var(--go);color:#17213f}
+.right>button:not(#play){font:22px "Lilita One",sans-serif;padding:16px;text-align:left}
+dialog{max-height:92vh;overflow:auto;margin:auto;width:min(420px,92vw);color:var(--ink);background:var(--panel);border:3px solid #17213f;border-radius:18px;padding:20px}
+dialog::backdrop{background:#17213fb0}
+dialog h2{font-size:30px;margin-bottom:12px}
+dialog button{display:block;width:100%;padding:12px;margin-top:12px}
+input[type=range]{width:100%}
+:root,:root[data-theme]{--ink:#eef2f5;--panel:#1b242d;--soft:#34424f;--go:#ff9f1c;--blue:#b85c00;color-scheme:dark}
+button,.box{border-color:#070b0f;border-radius:3px!important;box-shadow:0 4px 0 #070b0f}
+h1,h2,h3,nav button,#play,.right>button:not(#play){font-family:Oswald,Impact,sans-serif!important;font-weight:700!important}
+h1{-webkit-text-stroke-color:#070b0f}
+.opts{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:12px}.opts button{flex:1 1 80px;width:auto;margin-top:6px}
+#load{display:none;grid-column:1/-1;justify-self:center;align-self:center;width:min(760px,100%);padding:24px}
+#load h2{font-size:36px;margin-bottom:16px}#load .opts button{padding:18px 8px}
+#load{min-height:320px;font-size:18px}#load label{display:block;margin-bottom:18px}
+main.lo #load{display:block}main.lo>aside,main.lo>section{display:none}
+@media(max-width:820px){main{height:auto;grid-template:auto auto auto auto/1fr}section{order:1}.right{order:2}aside:not(.right){order:3}.news{max-height:300px}nav button{font-size:16px;padding:7px 12px}}
+.st-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:12px}.st-item{border:3px solid var(--soft);padding:8px;display:flex;flex-direction:column;gap:6px;background:var(--panel)}.st-item img{width:100%;height:70px;object-fit:cover}.st-item button{margin-top:auto;padding:8px}button:disabled{opacity:.4}h2 span{float:right;color:#ff9f1c}.st-reel{overflow:hidden;position:relative;margin-bottom:12px}.st-strip{display:flex;gap:8px;width:max-content}.st-strip .st-item{width:150px}.st-strip::before{content:""}
+#load{max-height:75vh;overflow:auto}
+#load .settings-group{margin-bottom:12px}#load .settings-group h3{margin:0 0 6px;color:#ff9f1c;font-size:15px;letter-spacing:.06em;text-transform:uppercase}#load .setting-row{display:flex;align-items:center;gap:10px;margin-bottom:6px;font-size:14px}#load .setting-row>span{flex:1}#load .setting-row input[type=range]{flex:2;width:auto;margin:0;accent-color:#ff9f1c}#load .setting-row input[type=color]{flex:none;width:44px;height:28px;padding:0;border:2px solid var(--soft);background:none;cursor:pointer}#load .setting-row input[type=checkbox]{flex:none;width:18px;height:18px;margin:0;accent-color:#ff9f1c;cursor:pointer}#load .setting-row output{min-width:42px;text-align:right;color:#ff9f1c}#load .settings-actions{display:flex;justify-content:flex-end;margin-top:10px}#load .settings-actions button{width:auto;padding:8px 14px;margin-top:0}
+</style>
+</head>
+<body>
+<canvas id="c" aria-hidden="true"></canvas>
+<main>
+<nav aria-label="Menu tabs"></nav>
+<aside>
+ <div class="box news"><div class="sw"><button id="u" aria-selected="true">Updates</button><button id="v" aria-selected="false">Version</button></div><div id="feed"></div></div>
+ <div class="box"><h3>Daily mission</h3>Get 25 headshots (<span id="dn">0</span> of 25)<div class="bar"><i id="db" style="width:0"></i></div>Reward: 250 credits</div>
+</aside>
+<section><h1>AMNESIS<br>STRIKE</h1><p id="desc"></p></section>
+<aside class="right">
+ <button id="play">PLAY</button>
+ <button id="map"></button>
+ <button id="multi">Multiplayer</button>
+</aside>
+<div id="load" class="box"></div>
+</main>
+<dialog id="d"><h2></h2><div></div><form method="dialog"><button>Back to menu</button></form></dialog>
+<script>
+const $=s=>document.querySelector(s);
+let maps=[];
+let m=0;
+const cv=$("#c"),x=cv.getContext("2d");
+const bg=document.createElement("canvas"),b=bg.getContext("2d");
+let w,h,seed;
+const rnd=()=>(seed=(seed*16807)%2147483647)/2147483647;
+function rect(col,a,y,rw,rh){b.fillStyle=col;b.fillRect(a,y,rw,rh)}
+function glow(a,y,r,col){const g=b.createRadialGradient(a,y,0,a,y,r);g.addColorStop(0,col);g.addColorStop(1,"transparent");rect(g,a-r,y-r,r*2,r*2)}
+function draw(){
+ w=cv.width=bg.width=innerWidth;h=cv.height=bg.height=innerHeight;seed=99+m*57;
+ const night=maps[m].id=="funfair";
+ const c=maps[m].menu,g=b.createLinearGradient(0,0,0,h*.75);g.addColorStop(0,c[0]);g.addColorStop(1,c[1]);rect(g,0,0,w,h);
+ if(night)for(let i=0;i<140;i++)rect("#ffffff99",rnd()*w,rnd()*h*.5,1.5,1.5);
+ glow(w*.6,h*.4,h*.45,c[2]+"88");b.fillStyle=c[2];b.beginPath();b.arc(w*.6,h*.4,h*.07,0,7);b.fill();
+ [[.62,.14],[.72,.2],[.86,.22]].forEach(([base,tall],k)=>{
+  const col=c[3+k],y=h*base;
+  for(let a=-20;a<w;){
+   const bw=40+rnd()*110,bh=h*tall*(.25+rnd()*.75);
+   rect(col,a,y-bh,bw,h);
+   if(rnd()<.35){rect(col,a+bw*.2,y-bh-24,bw*.3,24);rect(col,a+bw*.7,y-bh-55,3,55)}
+   for(let q=y-bh+14;q<y-10;q+=22)for(let p=a+10;p<a+bw-12;p+=20)if(rnd()<(night?.14:.05))rect("#ffc766bb",p,q,7,10);
+   a+=bw+rnd()*30;
+  }
+  const f=b.createLinearGradient(0,y-h*.12,0,y+h*.08);f.addColorStop(0,"transparent");f.addColorStop(1,c[1]+"66");rect(f,0,y-h*.12,w,h*.2);
+ });
+ rect(c[5],0,h*.86,w,h*.14);
+ for(let a=0;a<w;a+=90+rnd()*220){const s=24+rnd()*40;rect("#070b0f",a,h*.9-s,s*1.3,s);rect("#ffffff18",a,h*.9-s,s*1.3,3)}
+ const v=b.createRadialGradient(w/2,h/2,h*.3,w/2,h/2,w*.75);v.addColorStop(0,"transparent");v.addColorStop(1,"#000b");rect(v,0,0,w,h);
+ frame(0);
+}
+const calm=matchMedia("(prefers-reduced-motion:reduce)").matches;
+function frame(t){
+ if(!maps.length)return;
+ x.drawImage(bg,0,0);
+ if(maps[m].id=="funfair")[.25,.75].forEach((p,i)=>{const a=Math.sin(t/2500+i*3)*.45;x.fillStyle="#bfe0ff18";x.beginPath();x.moveTo(w*p,h*.8);x.lineTo(w*p+Math.sin(a-.07)*h,h*.8-h);x.lineTo(w*p+Math.sin(a+.07)*h,h*.8-h);x.fill()});
+ x.fillStyle=maps[m].dust;
+ for(let i=0;i<90;i++){const s=1+i%3,px=(i*137+t*.012*s)%w,py=(i*89-t*.008*s)%h;x.globalAlpha=.25+s*.15;x.fillRect(px,(py+h)%h,s,s)}
+ x.globalAlpha=1;
+}
+function loop(t){frame(t);requestAnimationFrame(loop)}
+if(!calm)requestAnimationFrame(loop);
+function setMap(i){m=i;$("#map").textContent="Map: "+maps[m].name;$("#desc").textContent=maps[m].desc;try{localStorage.setItem("amnesis-map",maps[m].id)}catch{}draw()}
+function open(title,html){$("#d h2").textContent=title;$("#d div").innerHTML=html;if(!$("#d").open)$("#d").showModal()}
+const stats=()=>{try{return JSON.parse(localStorage.getItem("amnesis-stats"))||{}}catch{return{}}};
+const tabs={Home:"",Loadout:"",Quests:"",Store:"",Stats:"",Settings:'<div id="settings-menu"></div>'};
+Object.keys(tabs).forEach((t,i)=>{const b=document.createElement("button");b.textContent=t;b.setAttribute("aria-selected",!i);b.onclick=()=>{$("main").classList.toggle("lo",t!="Home");document.querySelectorAll("nav button").forEach(o=>o.setAttribute("aria-selected",o==b));if(t=="Loadout")loadout();else if(t=="Store")window.openStore($("#load"));else if(t=="Quests")window.openQuests($("#load"));else{$("#load").onclick=null;const s=stats();$("#load").innerHTML="<h2>"+t+"</h2>"+(t=="Stats"?`<p>Kills: ${s.kills||0}<br>Deaths: ${s.deaths||0}<br>Headshots: ${s.kills?Math.round(100*(s.heads||0)/s.kills):0}%</p>`:tabs[t]);if(t=="Settings"&&window.renderSettings)window.renderSettings($("#settings-menu"))}};$("nav").append(b)});
+const gear={primary:{ak47:"AK-47",m4a4:"M4A4",m4a1s:"M4A1-S",ssg08:"SSG 08",awp:"AWP"},secondary:{usps:"USP-S",deagle:"Desert Eagle"}};
+function loadout(){
+ let pick={primary:"ak47",secondary:"usps"};try{Object.assign(pick,JSON.parse(localStorage.getItem("amnesis-loadout")))}catch{}
+ $("#load").onclick=null;
+ $("#load").innerHTML="<h2>Loadout</h2><p>Used in Freeroam.</p>"+Object.entries(gear).map(([s,l])=>`<h3>${s.toUpperCase()}</h3><div class="opts">${Object.entries(l).map(([id,n])=>`<button data-s="${s}" data-w="${id}" aria-selected="${pick[s]==id}"><img src="/assets/icons/${id}.svg" alt="" height="28"><br>${n}</button>`).join("")}</div>`).join("");
+ document.querySelectorAll("[data-s]").forEach(b=>b.onclick=()=>{pick[b.dataset.s]=b.dataset.w;try{localStorage.setItem("amnesis-loadout",JSON.stringify(pick))}catch{}loadout()});
+}
+const feeds={u:"<p><h3>Bot economy</h3>Bots now buy their guns.</p><p><h3>Squad lobbies</h3>Invite friends with a room code.</p><p><h3>Gunplay fixes</h3>Tighter recoil and faster reloads.</p>",v:"<p><h3>v0.2 (current version)</h3>Your build is up to date.</p>"};
+["u","v"].forEach(k=>$("#"+k).onclick=()=>{$("#feed").innerHTML=feeds[k];["u","v"].forEach(j=>$("#"+j).setAttribute("aria-selected",j==k))});
+$("#feed").innerHTML=feeds.u;
+{const s=stats(),n=s.day===new Date().toDateString()?Math.min(25,s.daily):0;$("#dn").textContent=n;$("#db").style.width=n*4+"%"}
+$("#map").onclick=()=>{open("Choose a map",maps.map((p,i)=>`<button data-i="${i}" aria-selected="${i==m}">${p.name}</button>`).join(""));document.querySelectorAll("[data-i]").forEach(b=>b.onclick=()=>{setMap(+b.dataset.i);$("#d").close()})};
+$("#play").onclick=()=>window.location.href="game.html?map="+maps[m].id;
+$("#multi").onclick=()=>{const code=Math.random().toString(36).slice(2,7).toUpperCase();open("Multiplayer",`<p><button id="mk">Create room ${code}</button></p><p><input id="rc" maxlength="5" placeholder="Room code"> <button id="jn">Join</button></p><p>Send friends the code. 1 v 1, no bots.</p><h3>Server browser</h3><button id="rf">Refresh</button><div id="sl"></div>`);const find=()=>window.findServers($("#sl"),c=>go(c));$("#rf").onclick=find;const go=(c,h)=>c&&(location.href="game.html?room="+encodeURIComponent(c)+(h?"&host=1&map="+maps[m].id:""));$("#mk").onclick=()=>go(code,true);$("#jn").onclick=()=>go($("#rc").value.trim().toUpperCase());find()};
+</script>
+<script type="module">
+import { MAPS } from "/src/world/maps/index.js";
+import { settingsMarkup, bindSettingsForm } from "/src/game/settings.js";
+maps = MAPS;
+window.renderSettings = (el) => { el.innerHTML = settingsMarkup(); el._settingsForm = el._settingsForm || bindSettingsForm(el); el._settingsForm.sync(); };
+let saved = null;
+try { saved = localStorage.getItem("amnesis-map"); } catch { /* storage blocked */ }
+addEventListener("resize", draw);
+setMap(Math.max(0, maps.findIndex((map) => map.id === saved)));
+import { renderStore } from "/src/game/store.js";
+window.openStore = renderStore;
+import { QUESTS, stats as questStats } from "/src/game/quests.js";
+window.openQuests = (el) => { const s = questStats(); el.onclick = null; el.innerHTML = "<h2>Quests</h2>" + QUESTS.map(([name, key, goal, pay]) => { const n = Math.min(goal, s[key] || 0); return `<p><b>${name}</b> — ${key.replace("dmkills", "deathmatch kills").replace("nadekills", "grenade kills").replace("wingwins", "wingman wins").replace("heads", "headshots").replace("rounds", "round wins").replace("matches", "match wins")} ${n}/${goal} · ${n >= goal ? "DONE" : pay + " CR"}</p><div class="bar"><i style="width:${100 * n / goal}%"></i></div>`; }).join(""); };
+window.findServers = (el, join) => {
+  el.textContent = "Searching...";
+  const ws = new WebSocket(`${location.protocol === "https:" ? "wss" : "ws"}://${location.host}/mp?list=1`);
+  ws.onerror = () => { el.textContent = "No server connection."; };
+  ws.onmessage = ({ data }) => {
+    const rooms = JSON.parse(data);
+    el.replaceChildren(...rooms.map((r) => Object.assign(document.createElement("button"), { type: "button", textContent: `${r.code} · ${r.map} · ${r.players}/2`, disabled: r.players >= 2, onclick: () => join(r.code) })));
+    if (!rooms.length) el.textContent = "No open rooms.";
+  };
+};
+if (location.hash === "#store") [...document.querySelectorAll("nav button")].find((b) => b.textContent === "Store").click();
+</script>
+</body>
+</html>

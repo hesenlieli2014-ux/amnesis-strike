@@ -1,0 +1,10 @@
+# Secrets and player-specific data
+.env*
+!.env.example
+gifts.json
+
+# Generated / local files
+node_modules/
+dist/
+.DS_Store
+Thumbs.db
