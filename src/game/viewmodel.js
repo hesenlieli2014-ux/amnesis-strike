@@ -370,7 +370,17 @@ export async function createViewmodel() {
       if (!weaponAnchor) throw new Error('Printstream Butterfly viewmodel is missing weapon_offset anchor');
       const modelSpace = new THREE.Group();
       modelSpace.matrixAutoUpdate = false;
-      modelSpace.matrix.copy(GUN_TO_RIG);
+
+      // The imported Printstream GLB's pivot is at the scene origin, not at
+      // the grip. Compensate for the Root -> def_c_obj_01 offset (converted
+      // from metres/Y-up into the rig's inch/Z-up space) so the handle sits
+      // in the right hand instead of floating above the view.
+      const printstreamGripOffset = new THREE.Vector3(4.06, -2.87, -13.89);
+      const printstreamFit = new THREE.Matrix4().makeScale(0.72, 0.72, 0.72);
+      const printstreamPlacement = new THREE.Matrix4().makeTranslation(
+        printstreamGripOffset.x, printstreamGripOffset.y, printstreamGripOffset.z
+      );
+      modelSpace.matrix.copy(printstreamPlacement).multiply(GUN_TO_RIG).multiply(printstreamFit);
       modelSpace.matrixWorldNeedsUpdate = true;
       modelSpace.add(gun);
       weaponAnchor.add(modelSpace);
