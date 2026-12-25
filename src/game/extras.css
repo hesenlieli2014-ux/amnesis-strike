@@ -1,7 +1,0 @@
-.killfeed{position:fixed;top:70px;right:12px;z-index:30;pointer-events:none;font:700 13px system-ui;color:#fff;text-align:right}
-.killfeed p{margin:0 0 4px;padding:4px 8px;background:#000a;white-space:pre}
-.killfeed .mine{outline:2px solid #ff5e4d}
-.scoreboard{position:fixed;top:50%;left:50%;translate:-50% -50%;z-index:40;width:min(460px,92vw);max-height:80vh;overflow:auto;padding:14px;background:#10151cee;color:#fff;font:14px system-ui;pointer-events:none}
-.scoreboard table{width:100%;border-collapse:collapse}.scoreboard td,.scoreboard th{padding:3px 6px;text-align:left}.scoreboard .mine{color:#ff9f1c}
-.difficulty{display:flex;gap:8px;margin:8px 0}.difficulty button{flex:1;padding:8px;cursor:pointer;background:#222c;color:#fff;border:2px solid #555}.difficulty button.is-on{border-color:#d6ff43;color:#d6ff43}
-.overlay__panel{max-height:100dvh;overflow-y:auto}
