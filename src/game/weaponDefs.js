@@ -185,9 +185,6 @@ export const SKINS = {
   knife_karambit: [
     { id: 'default', name: 'Default', color: null },
     { id: 'knife_karambit_prism', name: 'Prism', color: '/assets/skins/knife_karambit_prism/pattern.webp', price: 500 },
-    { id: 'community_karambit_crimson', name: 'Crimson', color: null, preview: '/assets/skins/community_knife_renders/karambit_crimson.png', previewModel: '/assets/skins/community_knife_models/karambit_crimson.glb', price: 500 },
-    { id: 'community_karambit_violet', name: 'Violet Pattern', color: null, preview: '/assets/skins/community_knife_renders/karambit_violet_pattern.png', previewModel: '/assets/skins/community_knife_models/karambit_violet_pattern.glb', price: 500 },
-    { id: 'community_karambit_gold', name: 'Golden Pattern', color: null, preview: '/assets/skins/community_knife_renders/karambit_gold_pattern.png', previewModel: '/assets/skins/community_knife_models/karambit_gold_pattern.glb', price: 500 },
   ],
   knife_m9: [
     { id: 'default', name: 'Default', color: null },
@@ -204,8 +201,6 @@ export const SKINS = {
     { id: 'default', name: 'Default', color: null },
     { id: 'knife_butterfly_amethyst', name: 'Amethyst', color: '/assets/skins/knife_butterfly_amethyst/color.webp', price: 500 },
     { id: 'knife_butterfly_gradient', name: 'Gradient', color: '/assets/skins/knife_butterfly_gradient/color.webp', price: 500 },
-    { id: 'community_butterfly_emerald', name: 'Emerald', color: null, preview: '/assets/skins/community_knife_renders/butterfly_emerald.png', previewModel: '/assets/skins/community_knife_models/butterfly_emerald.glb', price: 500 },
-    { id: 'community_butterfly_violet', name: 'Violet Pattern', color: null, preview: '/assets/skins/community_knife_renders/butterfly_violet_pattern.png', previewModel: '/assets/skins/community_knife_models/butterfly_violet_pattern.glb', price: 500 },
   ],
 };
 
