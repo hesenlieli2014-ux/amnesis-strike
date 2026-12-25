@@ -270,9 +270,6 @@ export async function createViewmodel() {
     def: null,
     root: null,
     mixer: null,
-    gunMixer: null,
-    gunActions: new Map(),
-    activeGunAction: null,
     actions: new Map(),
     muzzleObject: null,
     skinId: null,
@@ -280,35 +277,28 @@ export async function createViewmodel() {
   let equipToken = 0;
 
   function playAction(name, { loop = 'once', fade = 0.08, clamp = true, timeScale = 1 } = {}) {
-    if (!name) return null;
+    if (!current.mixer || !name) return null;
     const action = current.actions.get(name);
-    const gunAction = current.gunActions.get(name);
-    if (!action && !gunAction) return null;
-    // The custom Printstream model has its own animated skeleton; play its matching clip alongside the arm rig.
-    if (!fade) { current.mixer?.stopAllAction(); current.gunMixer?.stopAllAction(); }
-    else {
-      if (current.activeAction && current.activeAction !== action) current.activeAction.fadeOut(fade);
-      if (current.activeGunAction && current.activeGunAction !== gunAction) current.activeGunAction.fadeOut(fade);
-    }
-    const start = (a) => {
-      if (!a) return;
-      a.reset(); a.enabled = true; a.paused = false;
-      a.setEffectiveTimeScale(timeScale); a.setEffectiveWeight(1);
-      if (loop === 'repeat') { a.setLoop(THREE.LoopRepeat); a.clampWhenFinished = false; }
-      else { a.setLoop(THREE.LoopOnce); a.clampWhenFinished = clamp; }
-      if (fade) a.fadeIn(fade);
-      a.play();
-    };
-    start(action); start(gunAction);
-    if (action) current.activeAction = action;
-    if (gunAction) current.activeGunAction = gunAction;
-    return action || gunAction;
+    if (!action) return null;
+    // fade 0 cuts straight to the clip: fading a restarted clip in from zero makes the gun shake.
+    if (!fade) current.mixer.stopAllAction();
+    else if (current.activeAction && current.activeAction !== action) current.activeAction.fadeOut(fade);
+    action.reset();
+    action.enabled = true;
+    action.paused = false;
+    action.setEffectiveTimeScale(timeScale);
+    action.setEffectiveWeight(1);
+    if (loop === 'repeat') { action.setLoop(THREE.LoopRepeat); action.clampWhenFinished = false; }
+    else { action.setLoop(THREE.LoopOnce); action.clampWhenFinished = clamp; }
+    if (fade) action.fadeIn(fade);
+    action.play();
+    current.activeAction = action;
+    return action;
   }
 
   function getActionDuration(name) {
-    const a = current.actions.get(name) || current.gunActions.get(name);
-    const b = current.gunActions.get(name);
-    return Math.max(a?.getClip()?.duration ?? 0, b?.getClip()?.duration ?? 0);
+    const a = current.actions.get(name);
+    return a?.getClip()?.duration ?? 0;
   }
 
   async function equip(def, skinDef, team = 'ct') {
@@ -330,8 +320,6 @@ export async function createViewmodel() {
       });
     }
     if (current.mixer) { current.mixer.stopAllAction(); current.mixer.uncacheRoot(current.mixer.getRoot()); }
-    if (current.gunMixer) { current.gunMixer.stopAllAction(); current.gunMixer.uncacheRoot(current.gunMixer.getRoot()); }
-    current.gunMixer = null; current.gunActions.clear(); current.activeGunAction = null;
     current.actions.clear();
     current.activeAction = null;
     current.def = def;
@@ -361,29 +349,8 @@ export async function createViewmodel() {
     // attached to the ordinary weapon_offset anchor.
     if (def.bindAll) {
       bindDual(gun, bones);
-    } else if (def.id === 'knife_printstream_butterfly') {
-      // This imported Printstream GLB has its own 10-bone skeleton and does
-      // not contain the game's weapon_offset bone. Keep its skeleton intact,
-      // but parent it to the first-person rig's weapon anchor so it follows
-      // the player's hand instead of remaining at the GLB scene origin.
-      const weaponAnchor = bones.get('weapon_offset');
-      if (!weaponAnchor) throw new Error('Printstream Butterfly viewmodel is missing weapon_offset anchor');
-      const modelSpace = new THREE.Group();
-      modelSpace.matrixAutoUpdate = false;
-
-      // The imported Printstream GLB's pivot is at the scene origin, not at
-      // the grip. Compensate for the Root -> def_c_obj_01 offset (converted
-      // from metres/Y-up into the rig's inch/Z-up space) so the handle sits
-      // in the right hand instead of floating above the view.
-      const printstreamGripOffset = new THREE.Vector3(4.06, -2.87, -13.89);
-      const printstreamFit = new THREE.Matrix4().makeScale(0.72, 0.72, 0.72);
-      const printstreamPlacement = new THREE.Matrix4().makeTranslation(
-        printstreamGripOffset.x, printstreamGripOffset.y, printstreamGripOffset.z
-      );
-      modelSpace.matrix.copy(printstreamPlacement).multiply(GUN_TO_RIG).multiply(printstreamFit);
-      modelSpace.matrixWorldNeedsUpdate = true;
-      modelSpace.add(gun);
-      weaponAnchor.add(modelSpace);
+    } else if (def.id === 'molotov') {
+      bindMolotov(gun, bones);
     } else if (def.class === 'grenade') {
       const upright = new THREE.Matrix4().set(-1, 0, 0, 0, 0, 0, 1, 0, 0, 1, 0, 0, 0, 0, 0, 1);
       gun.applyMatrix4(GUN_TO_RIG.clone().multiply(upright));
@@ -392,7 +359,6 @@ export async function createViewmodel() {
       weaponAnchor.add(gun);
     } else {
       bindGun(gun, bones);
-      if (def.convertGunToRigSpace) gun.applyMatrix4(GUN_TO_RIG);
     }
     // The forearm mesh has no texture of its own, so give it a flat glove colour.
     bindArms(arms, agentGltf.scene, bones, AGENT_TO_MESH.clone().invert());
@@ -403,7 +369,7 @@ export async function createViewmodel() {
     root.add(rig, arms, gloves);
     // The Molotov's skinned weapon model is now bound to bones in `rig`, so
     // it must be present as a sibling in the same viewmodel coordinate space.
-    if ((def.class !== 'grenade' || def.id === 'molotov') && def.id !== 'knife_printstream_butterfly') root.add(gun);
+    if (def.class !== 'grenade' || def.id === 'molotov') root.add(gun);
     pivot.add(root);
     const clips = rigGltf.animations || [];
 
@@ -415,15 +381,6 @@ export async function createViewmodel() {
       for (const clip of clips) mixer.clipAction(clip);
       current.mixer = mixer;
       for (const clip of clips) current.actions.set(clip.name, mixer.clipAction(clip));
-      if (def.gunAnimMap && gunGltf.animations?.length) {
-        const gunMixer = new THREE.AnimationMixer(gun);
-        current.gunMixer = gunMixer;
-        for (const [semantic, clipName] of Object.entries(def.gunAnimMap)) {
-          const clip = gunGltf.animations.find((candidate) => candidate.name === clipName);
-          if (clip) current.gunActions.set(semantic, gunMixer.clipAction(clip));
-          else console.warn(`[viewmodel] ${def.name} animation missing: ${clipName}`);
-        }
-      }
       
       const idle = def.anim?.idle || 'idle';
       mixer.addEventListener('finished', (e) => {
@@ -494,7 +451,6 @@ export async function createViewmodel() {
   let sprintBlend = 0;
   function update(dt, { lookDelta, bobPhase, bobAmount, sprint = false, strafe = 0 }) {
     if (current.mixer) current.mixer.update(dt);
-    if (current.gunMixer) current.gunMixer.update(dt);
 
     const targetSwayX = THREE.MathUtils.clamp((lookDelta?.x || 0) * -0.00035, -0.04, 0.04);
     const targetSwayY = THREE.MathUtils.clamp((lookDelta?.y || 0) * -0.00025, -0.03, 0.03);

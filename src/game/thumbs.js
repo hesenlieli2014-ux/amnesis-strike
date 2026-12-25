@@ -39,8 +39,10 @@ async function render(w, url) {
 
 // One at a time, so a single WebGL context is shared safely.
 export function thumb(key) {
+  const [w, id] = key.split(':');
+  const skin = SKINS[w]?.find((s) => s.id === id);
+  if (skin?.preview) return Promise.resolve(skin.preview);
   if (!cache.has(key)) {
-    const [w, id] = key.split(':');
     const p = queue.then(() => render(w, SKINS[w]?.find((s) => s.id === id)?.color)).catch((e) => { console.warn('[thumbs]', key, e); cache.delete(key); return ''; });
     queue = p;
     cache.set(key, p);
