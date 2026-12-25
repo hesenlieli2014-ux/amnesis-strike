@@ -1,0 +1,8 @@
+Printstream Butterfly Knife integration
+
+- Added as a separate knife item: knife_printstream_butterfly.
+- Display name: Printstream Butterfly Knife.
+- Uses the uploaded printstream_butterfly_knife.glb model and its deploy/idle/slash/inspect animations.
+- Uses the existing butterfly first-person arm/weapon rig so CT and T arm sets remain team-specific.
+- Existing knife_ct and knife_t defaults are unchanged.
+- The new knife is included in the knife inventory/store and Elite Case pool.

@@ -10,8 +10,8 @@ import { createC4 } from './c4.js';
 
 const DIR = '/assets/weapons/agents/';
 export const TEAMS = {
-  ct: { name: 'CT', rig: 'ctm_sas_rig', body: 'ctop', gloves: 'ctglove', forearm: null, gun: 'm4a4' },
-  t: { name: 'T', rig: 'tm_phoenix_rig', body: 'ttop', gloves: 'tglove', forearm: 'tforearm', gun: 'ak47' },
+  ct: { name: 'CT', rig: 'ctm_sas_rig', body: 'ctop', gloves: 'ctglove', gun: 'm4a4' },
+  t: { name: 'T', rig: 'tm_phoenix_rig', body: 'ttop', gloves: 'tglove', gun: 'ak47' },
 };
 const INCH = 0.0254;
 // Agent bind space (inches, z up) -> body mesh space (metres, y up).

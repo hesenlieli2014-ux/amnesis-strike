@@ -10,7 +10,7 @@ const ALL = WEAPON_ORDER.flatMap((w) => (SKINS[w] || []).filter((s) => s.id !== 
 const CASES = [
   { id: 'rifle', name: 'Rifle Case', price: 300, weapons: ['ak47', 'm4a4', 'm4a1s'] },
   { id: 'sniper', name: 'Sniper Case', price: 250, weapons: ['awp', 'ssg08'] },
-  { id: 'elite', name: 'Elite Case', price: 450, weapons: ['usps', 'knife_karambit', 'knife_m9', 'knife_butterfly', 'knife_talon', 'knife_push', 'awp', 'ak47'] },
+  { id: 'elite', name: 'Elite Case', price: 450, weapons: ['usps', 'knife_karambit', 'knife_m9', 'knife_butterfly', 'knife_printstream_butterfly', 'knife_talon', 'knife_push', 'awp', 'ak47'] },
 ];
 const label = (s) => `${WEAPONS[s.w].hud} | ${s.name}`;
 const card = (s, extra = '') => `<div class="st-item" style="border-color:${RARITY[s.tier][0]}"><img data-thumb="${s.w}:${s.id}" alt=""><b>${label(s)}</b>${extra}</div>`;

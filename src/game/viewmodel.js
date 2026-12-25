@@ -270,76 +270,52 @@ export async function createViewmodel() {
     def: null,
     root: null,
     mixer: null,
+    gunMixer: null,
+    gunActions: new Map(),
+    activeGunAction: null,
     actions: new Map(),
     muzzleObject: null,
     skinId: null,
-    weaponMixer: null,
-    weaponActions: new Map(),
-    weaponActiveAction: null,
-    weaponAlt: false,
   };
   let equipToken = 0;
 
-  function playWeaponAction(name) {
-    if (!current.def?.printstreamButterfly || !current.weaponMixer) return;
-    const aliases = { draw: 'deploy', idle: 'idle', slash: 'slash1', slash2: 'slash2', inspect: 'inspect' };
-    const clipName = aliases[name] || name;
-    const action = current.weaponActions.get(clipName);
-    if (!action) return;
-    if (current.weaponActiveAction && current.weaponActiveAction !== action) current.weaponActiveAction.fadeOut(0.06);
-    action.reset();
-    action.enabled = true;
-    action.paused = false;
-    action.setEffectiveTimeScale(1);
-    action.setEffectiveWeight(1);
-    if (clipName === 'idle') {
-      action.setLoop(THREE.LoopRepeat);
-      action.clampWhenFinished = false;
-    } else {
-      action.setLoop(THREE.LoopOnce);
-      action.clampWhenFinished = true;
-    }
-    action.fadeIn(0.06).play();
-    current.weaponActiveAction = action;
-  }
-
   function playAction(name, { loop = 'once', fade = 0.08, clamp = true, timeScale = 1 } = {}) {
-    if (!current.mixer || !name) return null;
-    playWeaponAction(name);
+    if (!name) return null;
     const action = current.actions.get(name);
-    if (!action) return null;
-    // fade 0 cuts straight to the clip: fading a restarted clip in from zero makes the gun shake.
-    if (!fade) current.mixer.stopAllAction();
-    else if (current.activeAction && current.activeAction !== action) current.activeAction.fadeOut(fade);
-    action.reset();
-    action.enabled = true;
-    action.paused = false;
-    action.setEffectiveTimeScale(timeScale);
-    action.setEffectiveWeight(1);
-    if (loop === 'repeat') { action.setLoop(THREE.LoopRepeat); action.clampWhenFinished = false; }
-    else { action.setLoop(THREE.LoopOnce); action.clampWhenFinished = clamp; }
-    if (fade) action.fadeIn(fade);
-    action.play();
-    current.activeAction = action;
-    return action;
+    const gunAction = current.gunActions.get(name);
+    if (!action && !gunAction) return null;
+    // The custom Printstream model has its own animated skeleton; play its matching clip alongside the arm rig.
+    if (!fade) { current.mixer?.stopAllAction(); current.gunMixer?.stopAllAction(); }
+    else {
+      if (current.activeAction && current.activeAction !== action) current.activeAction.fadeOut(fade);
+      if (current.activeGunAction && current.activeGunAction !== gunAction) current.activeGunAction.fadeOut(fade);
+    }
+    const start = (a) => {
+      if (!a) return;
+      a.reset(); a.enabled = true; a.paused = false;
+      a.setEffectiveTimeScale(timeScale); a.setEffectiveWeight(1);
+      if (loop === 'repeat') { a.setLoop(THREE.LoopRepeat); a.clampWhenFinished = false; }
+      else { a.setLoop(THREE.LoopOnce); a.clampWhenFinished = clamp; }
+      if (fade) a.fadeIn(fade);
+      a.play();
+    };
+    start(action); start(gunAction);
+    if (action) current.activeAction = action;
+    if (gunAction) current.activeGunAction = gunAction;
+    return action || gunAction;
   }
 
   function getActionDuration(name) {
-    const a = current.actions.get(name);
-    return a?.getClip()?.duration ?? 0;
+    const a = current.actions.get(name) || current.gunActions.get(name);
+    const b = current.gunActions.get(name);
+    return Math.max(a?.getClip()?.duration ?? 0, b?.getClip()?.duration ?? 0);
   }
 
   async function equip(def, skinDef, team = 'ct') {
     const kit = TEAMS[team];
     const token = ++equipToken;
-    const [rigGltf, gunGltf, bodyGltf, agentGltf, glovesGltf, forearmGltf, skinTex] = await Promise.all([
-      loadGltf(def.rig),
-      loadGltf(def.model),
-      loadGltf(`/assets/weapons/agents/${kit.body}.glb`),
-      loadGltf(`/assets/weapons/agents/${kit.rig}.glb`),
-      loadGltf(`/assets/weapons/agents/${kit.gloves}.glb`),
-      kit.forearm ? loadGltf(`/assets/weapons/agents/${kit.forearm}.glb`) : Promise.resolve(null),
-      loadTexture(skinDef?.color),
+    const [rigGltf, gunGltf, bodyGltf, agentGltf, glovesGltf, skinTex] = await Promise.all([
+      loadGltf(def.rig), loadGltf(def.model), loadGltf(`/assets/weapons/agents/${kit.body}.glb`), loadGltf(`/assets/weapons/agents/${kit.rig}.glb`), loadGltf(`/assets/weapons/agents/${kit.gloves}.glb`), loadTexture(skinDef?.color),
     ]);
     if (token !== equipToken) return { cancelled: true };
 
@@ -354,10 +330,8 @@ export async function createViewmodel() {
       });
     }
     if (current.mixer) { current.mixer.stopAllAction(); current.mixer.uncacheRoot(current.mixer.getRoot()); }
-    if (current.weaponMixer) { current.weaponMixer.stopAllAction(); current.weaponMixer.uncacheRoot(current.weaponMixer.getRoot()); }
-    current.weaponMixer = null;
-    current.weaponActions.clear();
-    current.weaponActiveAction = null;
+    if (current.gunMixer) { current.gunMixer.stopAllAction(); current.gunMixer.uncacheRoot(current.gunMixer.getRoot()); }
+    current.gunMixer = null; current.gunActions.clear(); current.activeGunAction = null;
     current.actions.clear();
     current.activeAction = null;
     current.def = def;
@@ -367,9 +341,8 @@ export async function createViewmodel() {
     const gun = cloneSkinned(gunGltf.scene);
     const arms = cloneSkinned(bodyGltf.scene);
     const gloves = cloneSkinned(glovesGltf.scene);
-    const forearm = forearmGltf ? cloneSkinned(forearmGltf.scene) : null;
     // Keep only the first-person meshes.
-    for (const [part, tag] of [[arms, 'firstperson'], [gloves, '_fp'], ...(forearm ? [[forearm, 'firstperson']] : [])]) {
+    for (const [part, tag] of [[arms, 'firstperson'], [gloves, '_fp']]) {
       const extra = [];
       part.traverse((o) => { if (o.isMesh && !o.name.includes(tag)) extra.push(o); });
       extra.forEach((o) => o.removeFromParent());
@@ -381,23 +354,12 @@ export async function createViewmodel() {
     // The weapon bones are a separate tree in the rig: hang them off the arms' weapon bone.
     bones.get('wpn').add(bones.get('weapon'));
 
-    for (const part of [gun, arms, gloves, ...(forearm ? [forearm] : [])]) { cloneMaterials(part); ensureVisibleMaterials(part); }
+    for (const part of [gun, arms, gloves]) { cloneMaterials(part); ensureVisibleMaterials(part); }
     if (skinTex) applySkinTexture(gun, skinTex);
     // The Molotov model is skinned to a different bone layout, so retarget it
     // to its own viewmodel rig. Other grenade models are static and can be
     // attached to the ordinary weapon_offset anchor.
-    if (def.printstreamButterfly) {
-      // This imported butterfly knife is a self-contained animated GLB. Its
-      // internal joints do not use the standard weapon_offset skeleton, so
-      // keep its skeleton intact and parent the complete model to the hand anchor.
-      const anchor = bones.get('weapon_offset');
-      if (!anchor) throw new Error('Butterfly knife viewmodel is missing weapon_offset anchor');
-      anchor.add(gun);
-      current.weaponMixer = new THREE.AnimationMixer(gun);
-      for (const clip of gunGltf.animations || []) {
-        current.weaponActions.set(clip.name, current.weaponMixer.clipAction(clip));
-      }
-    } else if (def.bindAll) {
+    if (def.bindAll) {
       bindDual(gun, bones);
     } else if (def.id === 'molotov') {
       bindMolotov(gun, bones);
@@ -409,19 +371,18 @@ export async function createViewmodel() {
       weaponAnchor.add(gun);
     } else {
       bindGun(gun, bones);
+      if (def.convertGunToRigSpace) gun.applyMatrix4(GUN_TO_RIG);
     }
     // The forearm mesh has no texture of its own, so give it a flat glove colour.
     bindArms(arms, agentGltf.scene, bones, AGENT_TO_MESH.clone().invert());
-    if (forearm) bindArms(forearm, agentGltf.scene, bones, AGENT_TO_MESH.clone().invert());
     bindArms(gloves, agentGltf.scene, bones, new THREE.Matrix4());
 
     const root = new THREE.Group();
     root.rotation.y = Math.PI; // the rigs face +z, the camera looks down -z
     root.add(rig, arms, gloves);
-    if (forearm) root.add(forearm);
     // The Molotov's skinned weapon model is now bound to bones in `rig`, so
     // it must be present as a sibling in the same viewmodel coordinate space.
-    if ((def.class !== 'grenade' || def.id === 'molotov') && !def.printstreamButterfly) root.add(gun);
+    if (def.class !== 'grenade' || def.id === 'molotov') root.add(gun);
     pivot.add(root);
     const clips = rigGltf.animations || [];
 
@@ -433,6 +394,15 @@ export async function createViewmodel() {
       for (const clip of clips) mixer.clipAction(clip);
       current.mixer = mixer;
       for (const clip of clips) current.actions.set(clip.name, mixer.clipAction(clip));
+      if (def.gunAnimMap && gunGltf.animations?.length) {
+        const gunMixer = new THREE.AnimationMixer(gun);
+        current.gunMixer = gunMixer;
+        for (const [semantic, clipName] of Object.entries(def.gunAnimMap)) {
+          const clip = gunGltf.animations.find((candidate) => candidate.name === clipName);
+          if (clip) current.gunActions.set(semantic, gunMixer.clipAction(clip));
+          else console.warn(`[viewmodel] ${def.name} animation missing: ${clipName}`);
+        }
+      }
       
       const idle = def.anim?.idle || 'idle';
       mixer.addEventListener('finished', (e) => {
@@ -503,7 +473,7 @@ export async function createViewmodel() {
   let sprintBlend = 0;
   function update(dt, { lookDelta, bobPhase, bobAmount, sprint = false, strafe = 0 }) {
     if (current.mixer) current.mixer.update(dt);
-    if (current.weaponMixer) current.weaponMixer.update(dt);
+    if (current.gunMixer) current.gunMixer.update(dt);
 
     const targetSwayX = THREE.MathUtils.clamp((lookDelta?.x || 0) * -0.00035, -0.04, 0.04);
     const targetSwayY = THREE.MathUtils.clamp((lookDelta?.y || 0) * -0.00025, -0.03, 0.03);
