@@ -12,7 +12,7 @@ const app = initializeApp({
   appId: '1:481913590998:web:19c3c48691477c422c6577',
 });
 const firebaseAuth = initializeAuth(app, { persistence: inMemoryPersistence, popupRedirectResolver: browserPopupRedirectResolver });
-let onAuthState = () => {};   // (user: User | null)
+const listeners = [];   // each gets (user: User | null)
 let currentUser = null;
 
 export const User = {
@@ -25,12 +25,12 @@ export const User = {
 function setUser(user) {
   currentUser = user;
   Object.assign(User, user ?? { id: '', googleId: '', email: '', name: '', picture: '', stats: { kills: 0, deaths: 0, heads: 0 }, loadout: { primary: 'ak47', secondary: 'usps' }, credits: 1000 });
-  onAuthState(currentUser);
+  listeners.forEach((listener) => listener(currentUser));
 }
 
 export function isLoggedIn() { return !!currentUser; }
 export function getUser() { return currentUser; }
-export function onAuthChange(callback) { onAuthState = callback; if (currentUser) callback(currentUser); }
+export function onAuthChange(callback) { listeners.push(callback); callback(currentUser); }
 
 // Call once from the page that should offer Google sign-in (index.html).
 // Restore an existing session from the cookie (used by game.html and index.html).
