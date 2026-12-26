@@ -30,6 +30,7 @@ export async function save(data) {
   if (isLoggedIn()) {
     const u = getUser();
     const skins = { credits: data.credits, owned: data.owned, equipped: data.equipped };
+    u.skins = skins;
     try {
       const res = await fetch('/api/user/skins', {
         method: 'POST', credentials: 'include',

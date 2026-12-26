@@ -1,9 +1,17 @@
-// Google Sign-In (registration + login) for Amnesis Strike.
-// Uses Google Identity Services: a "Sign in with Google" button returns an ID
-// token, which the server verifies and turns into a session cookie.
-// When no one is signed in, everything keeps using localStorage as before.
-const CLIENT_ID = '962853172079-021emp0rm8se08foi4etln1938vgoviv.apps.googleusercontent.com';
-let gsiReady = false;
+// Google sign-in through Firebase. The server turns the Firebase ID token into
+// a session cookie. When no one is signed in, localStorage is used as before.
+import { initializeApp } from 'firebase/app';
+import { getAuth, GoogleAuthProvider, signInWithPopup, signOut as firebaseSignOut, inMemoryPersistence, initializeAuth, browserPopupRedirectResolver } from 'firebase/auth';
+
+const app = initializeApp({
+  apiKey: 'AIzaSyBdbCTqE0BTJ1xcWFLZQ9O5JS8kjC7AC30',
+  authDomain: 'amnesis-strike.firebaseapp.com',
+  projectId: 'amnesis-strike',
+  storageBucket: 'amnesis-strike.firebasestorage.app',
+  messagingSenderId: '481913590998',
+  appId: '1:481913590998:web:19c3c48691477c422c6577',
+});
+const firebaseAuth = initializeAuth(app, { persistence: inMemoryPersistence, popupRedirectResolver: browserPopupRedirectResolver });
 let onAuthState = () => {};   // (user: User | null)
 let currentUser = null;
 
@@ -31,68 +39,45 @@ export async function restoreSession() {
     const res = await fetch('/auth/me', { credentials: 'include', cache: 'no-store' });
     if (res.ok) {
       const user = await res.json();
-      setUser({ id: user.id, googleId: user.googleId, email: user.email, name: user.name, picture: user.picture, stats: user.stats, loadout: user.loadout, credits: user.credits });
+      setUser(user);
       return user;
     }
   } catch { /* offline or server down; stay logged out */ }
   return null;
 }
 
-export async function initGoogleSignIn(buttonContainer, options = {}) {
-  if (typeof google === 'undefined' || !google.accounts?.id) {
-    throw new Error('Google Identity Services script did not load.');
-  }
-
-  google.accounts.id.initialize({
-    client_id: CLIENT_ID,
-    callback: (response) => handleGoogleCredential(response.credential),
-    auto_select: false,
-    cancel_on_tap_outside: false,
-    context: 'signin',
-    ue: options.ue ?? 'signin',
-  });
-
+export async function initGoogleSignIn(buttonContainer) {
   if (buttonContainer) {
-    buttonContainer.innerHTML = '';
-    google.accounts.id.renderButton(buttonContainer, {
-      theme: options.theme ?? 'outline',
-      size: options.size ?? 'large',
-      width: options.width ?? '100%',
-      text: options.text ?? 'continue_with',
-      shape: options.shape ?? 'rectangular',
-      logo_alignment: 'center',
-    });
+    const button = Object.assign(document.createElement('button'), { type: 'button', textContent: 'Sign in with Google' });
+    button.onclick = signIn;
+    buttonContainer.replaceChildren(button);
   }
-
-  gsiReady = true;
   await restoreSession();
 }
 
-async function handleGoogleCredential(idToken) {
+async function signIn() {
   try {
+    const result = await signInWithPopup(firebaseAuth, new GoogleAuthProvider());
     const res = await fetch('/auth/google/login', {
       method: 'POST',
       credentials: 'include',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ idToken }),
+      body: JSON.stringify({ idToken: await result.user.getIdToken() }),
     });
     const data = await res.json();
     if (!res.ok) throw new Error(data.error || 'Google sign-in failed.');
     setUser(data.user);
   } catch (err) {
     console.error('Google sign-in error:', err);
-    alert(err.message || 'Could not sign in with Google.');
+    if (err.code !== 'auth/popup-closed-by-user') alert(err.message || 'Could not sign in with Google.');
   }
 }
 
 export async function signOut() {
   try {
     await fetch('/auth/logout', { method: 'POST', credentials: 'include', cache: 'no-store' });
+    await firebaseSignOut(firebaseAuth);
   } catch { /* best effort */ }
-  // Also revoke the Google session on the client so the button doesn't re-sign-in.
-  if (typeof google !== 'undefined' && google.accounts?.id) {
-    try { google.accounts.id.disableAutoSelect(); } catch {}
-  }
   setUser(null);
 }
 
@@ -107,6 +92,7 @@ export async function fetchUserStats() {
 
 export async function saveUserStats(stats) {
   if (!currentUser) return false;
+  currentUser.stats = { ...stats };
   const res = await fetch(`/api/user/stats`, {
     method: 'POST', credentials: 'include',
     headers: { 'Content-Type': 'application/json' },
@@ -117,6 +103,7 @@ export async function saveUserStats(stats) {
 
 export async function saveUserLoadout(loadout) {
   if (!currentUser) return false;
+  currentUser.loadout = { ...loadout };
   const res = await fetch(`/api/user/loadout`, {
     method: 'POST', credentials: 'include',
     headers: { 'Content-Type': 'application/json' },
