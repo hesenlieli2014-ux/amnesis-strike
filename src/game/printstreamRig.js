@@ -4,6 +4,7 @@
 import * as THREE from 'three';
 
 const INCH = 0.0254;
+const KNIFE_SIZE = 0.8; // 1 = original size
 let data;
 export async function loadPrintstreamArms() {
   data ||= fetch('/assets/weapons/printstream_arms.json').then((r) => {
@@ -70,6 +71,7 @@ export function createPrintstreamRig({ root, skin, clips, arms, meshes, agent, t
   const holder = new THREE.Group();
   holder.rotation.y = Math.PI / 2;
   holder.add(skin);
+  holder.scale.setScalar(KNIFE_SIZE);
   root.add(holder);
   skin.traverse((o) => { if (o.isMesh) o.frustumCulled = false; });
 
@@ -117,6 +119,8 @@ export function createPrintstreamRig({ root, skin, clips, arms, meshes, agent, t
       }
       return now.get(name);
     };
+    // Shrink the knife towards the right palm, so it stays in the hand.
+    holder.position.copy(at('finger_middle_0_R')).multiplyScalar(1 - KNIFE_SIZE);
     for (const [name, bone] of bones) {
       const p = at(name), q = bindPos.get(name);
       frame(name, at, pose);
