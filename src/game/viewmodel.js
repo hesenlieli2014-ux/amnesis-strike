@@ -1,3 +1,4 @@
+import { PRINTSTREAM_FIT } from './printstreamFit.js';
 import * as THREE from 'three';
 import { TEAMS } from './agents.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
@@ -166,6 +167,27 @@ function bindDual(gun, bones) {
   }
 }
 
+// Put the Printstream mesh on the original butterfly's bound bones, part by part, so it
+// sits in the hand and flips exactly in time with the arm animations.
+function bindPrintstream(gun, skin) {
+  const [base] = skinnedMeshes(gun);
+  const names = base.skeleton.bones.map((b) => b.name);
+  // bindGun swaps the root bone for the rig's weapon_offset, so names still line up.
+  const { bones, boneInverses } = base.skeleton;
+  const PART = { def_l_handle: 'weapon_offset', def_r_handle: 'rear', def_r_clip: 'lock' };
+  const meshes = skinnedMeshes(skin);
+  for (const mesh of meshes) {
+    const fit = mesh.skeleton.bones.map((b) => {
+      const k = Math.max(0, names.indexOf(PART[b.name] || 'blade'));
+      const m = PRINTSTREAM_FIT[b.name === 'def_r_clip' ? 'def_r_handle' : b.name] || PRINTSTREAM_FIT.def_c_obj_01;
+      return { bone: bones[k], inverse: boneInverses[k].clone().multiply(new THREE.Matrix4().set(...m)) };
+    });
+    mesh.bind(new THREE.Skeleton(fit.map((f) => f.bone), fit.map((f) => f.inverse)), mesh.bindMatrix);
+  }
+  for (const old of skinnedMeshes(gun)) old.removeFromParent();
+  gun.add(...meshes);
+}
+
 // The Molotov's skinned first-person model uses a different skeleton layout:
 // its root is `weapon`, with bottle and lighter joints beneath it. Retarget
 // every matching joint to the Molotov viewmodel rig instead of looking for the
@@ -304,8 +326,8 @@ export async function createViewmodel() {
   async function equip(def, skinDef, team = 'ct') {
     const kit = TEAMS[team];
     const token = ++equipToken;
-    const [rigGltf, gunGltf, bodyGltf, agentGltf, glovesGltf, skinTex] = await Promise.all([
-      loadGltf(def.rig), loadGltf(def.model), loadGltf(`/assets/weapons/agents/${kit.body}.glb`), loadGltf(`/assets/weapons/agents/${kit.rig}.glb`), loadGltf(`/assets/weapons/agents/${kit.gloves}.glb`), loadTexture(skinDef?.color),
+    const [rigGltf, gunGltf, bodyGltf, agentGltf, glovesGltf, skinTex, printGltf] = await Promise.all([
+      loadGltf(def.rig), loadGltf(def.model), loadGltf(`/assets/weapons/agents/${kit.body}.glb`), loadGltf(`/assets/weapons/agents/${kit.rig}.glb`), loadGltf(`/assets/weapons/agents/${kit.gloves}.glb`), loadTexture(skinDef?.color), def.skinModel ? loadGltf(def.skinModel) : null,
     ]);
     if (token !== equipToken) return { cancelled: true };
 
@@ -359,6 +381,12 @@ export async function createViewmodel() {
       weaponAnchor.add(gun);
     } else {
       bindGun(gun, bones);
+      if (printGltf) {
+        const skin = cloneSkinned(printGltf.scene);
+        cloneMaterials(skin);
+        ensureVisibleMaterials(skin);
+        bindPrintstream(gun, skin);
+      }
     }
     // The forearm mesh has no texture of its own, so give it a flat glove colour.
     bindArms(arms, agentGltf.scene, bones, AGENT_TO_MESH.clone().invert());

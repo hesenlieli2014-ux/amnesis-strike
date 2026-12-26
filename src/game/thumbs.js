@@ -11,7 +11,7 @@ let renderer, queue = Promise.resolve();
 async function render(w, url) {
   renderer ||= new THREE.WebGLRenderer({ alpha: true, antialias: true });
   renderer.setSize(400, 240, false);
-  const [gltf, tex] = await Promise.all([loader.loadAsync(WEAPONS[w].model), url ? new THREE.TextureLoader().loadAsync(url) : null]);
+  const [gltf, tex] = await Promise.all([loader.loadAsync(WEAPONS[w].skinModel || WEAPONS[w].model), url ? new THREE.TextureLoader().loadAsync(url) : null]);
   if (tex) { tex.flipY = false; tex.colorSpace = THREE.SRGBColorSpace; }
   const gun = gltf.scene;
   gun.traverse((o) => { if (o.isMesh && tex) for (const m of [o.material].flat()) { m.map = tex; m.color.set(0xffffff); } });

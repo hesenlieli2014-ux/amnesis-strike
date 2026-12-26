@@ -1,4 +1,4 @@
-export const WEAPON_ORDER = ['ak47', 'm4a4', 'm4a1s', 'awp', 'ssg08', 'deagle', 'usps', 'knife_karambit', 'knife_m9', 'knife_butterfly', 'knife_talon', 'knife_push'];
+export const WEAPON_ORDER = ['ak47', 'm4a4', 'm4a1s', 'awp', 'ssg08', 'deagle', 'usps', 'knife_karambit', 'knife_m9', 'knife_butterfly', 'knife_printstream_butterfly', 'knife_talon', 'knife_push'];
 
 export const WEAPONS = {
   ak47: {
@@ -140,10 +140,18 @@ WEAPONS.ssg08 = {
   model: '/assets/weapons/clutcher/ssg08.glb', rig: '/assets/weapons/vm/ssg08.glb',
 };
 
-for (const [id, name, hud] of [['knife_m9', 'M9 Bayonet', 'M9 BAYONET'], ['knife_butterfly', 'Butterfly Knife', 'BUTTERFLY'], ['knife_talon', 'Talon Knife', 'TALON'], ['knife_push', 'Shadow Daggers', 'DAGGERS']]) {
+for (const [id, name, hud] of [['knife_m9', 'M9 Bayonet', 'M9 BAYONET'], ['knife_butterfly', 'Butterfly Knife', 'BUTTERFLY'], ['knife_printstream_butterfly', 'Printstream Butterfly Knife', 'PRINTSTREAM BUTTERFLY'], ['knife_talon', 'Talon Knife', 'TALON'], ['knife_push', 'Shadow Daggers', 'DAGGERS']]) {
   WEAPONS[id] = { ...WEAPONS.knife_karambit, id, name, hud, model: `/assets/weapons/clutcher/${id}.glb`, rig: `/assets/weapons/vm/${id}.glb` };
+  // Its own mesh, carried by the original butterfly knife's bones and animations.
+  if (id === 'knife_printstream_butterfly') {
+    Object.assign(WEAPONS[id], {
+      model: '/assets/weapons/clutcher/knife_butterfly.glb',
+      rig: '/assets/weapons/vm/knife_butterfly.glb',
+      skinModel: '/assets/weapons/clutcher/knife_printstream_butterfly.glb',
+    });
+  }
 }
-export const KNIVES = ['knife_karambit', 'knife_m9', 'knife_butterfly', 'knife_talon', 'knife_push']; // only from cases
+export const KNIVES = ['knife_karambit', 'knife_m9', 'knife_butterfly', 'knife_printstream_butterfly', 'knife_talon', 'knife_push']; // only from cases
 
 // Dual daggers: every bone of the model follows the rig's bone of the same name, one blade per hand.
 WEAPONS.knife_push.bindAll = true;
@@ -201,6 +209,9 @@ export const SKINS = {
     { id: 'default', name: 'Default', color: null },
     { id: 'knife_butterfly_amethyst', name: 'Amethyst', color: '/assets/skins/knife_butterfly_amethyst/color.webp', price: 500 },
     { id: 'knife_butterfly_gradient', name: 'Gradient', color: '/assets/skins/knife_butterfly_gradient/color.webp', price: 500 },
+  ],
+  knife_printstream_butterfly: [
+    { id: 'default', name: 'Printstream', color: null },
   ],
 };
 

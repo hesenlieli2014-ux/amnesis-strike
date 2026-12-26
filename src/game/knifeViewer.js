@@ -1,35 +1,25 @@
-// Full-screen 3D weapon viewer: drag to spin, scroll or pinch to zoom.
+// Full-screen 3D knife viewer: drag to spin, scroll or pinch to zoom.
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { DRACOLoader } from 'three/addons/loaders/DRACOLoader.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
-import { WEAPONS, SKINS, KNIVES, WEAPON_ORDER, NADES } from './weaponDefs.js';
+import { WEAPONS, SKINS, KNIVES } from './weaponDefs.js';
 import { load } from './shop.js';
 import './knifeViewer.css';
 
 const loader = new GLTFLoader().setDRACOLoader(new DRACOLoader().setDecoderPath('/libs/draco/').setDecoderConfig({ type: 'js' }));
 
-const GROUPS = { all: 'All', rifle: 'Rifles', sniper: 'Snipers', pistol: 'Pistols', knife: 'Knives', grenade: 'Grenades' };
-const SNIPERS = ['awp', 'ssg08'];
-const PISTOLS = ['deagle', 'usps'];
-const groupOf = (w) => (SNIPERS.includes(w) ? 'sniper' : PISTOLS.includes(w) ? 'pistol' : WEAPONS[w].slot === 'nade' ? 'grenade' : w.startsWith('knife') ? 'knife' : 'rifle');
-
-// Every weapon in every skin, in group order.
-function list(group, ownedOnly) {
+function list(all) {
   const owned = load().owned;
   const items = [];
-  const order = Object.keys(GROUPS);
-  const ids = [...WEAPON_ORDER, 'knife_ct', 'knife_t', ...NADES].sort((a, b) => order.indexOf(groupOf(a)) - order.indexOf(groupOf(b)));
-  for (const w of ids) {
-    if (group !== 'all' && groupOf(w) !== group) continue;
+  for (const w of [...KNIVES, 'knife_ct', 'knife_t']) {
+    const free = !KNIVES.includes(w);
     for (const s of SKINS[w] || [{ id: 'default', color: null }]) {
       const key = `${w}:${s.id}`;
-      // Default guns, team knives and grenades come with the game. Case knives do not.
-      const has = (s.id === 'default' && !KNIVES.includes(w)) || owned.includes(key);
-      if (ownedOnly && !has) continue;
-      const base = w === 'knife_ct' ? 'CT knife' : w === 'knife_t' ? 'T knife' : WEAPONS[w].name;
-      const skin = s.id !== 'default' ? s.name : KNIVES.includes(w) ? 'Vanilla' : '';
-      items.push({ key, w, url: s.color, name: skin ? `${base} | ${skin}` : base, has });
+      const has = free || owned.includes(key);
+      if (!all && !has) continue;
+      const name = free ? `${w === 'knife_ct' ? 'CT' : 'T'} knife` : `${WEAPONS[w].name} | ${s.id === 'default' ? 'Vanilla' : s.name}`;
+      items.push({ key, w, url: s.color, name, has });
     }
   }
   return items;
@@ -43,13 +33,13 @@ function dispose(root) {
   });
 }
 
-export function openWeaponViewer(startKey) {
+export function openKnifeViewer(startKey) {
   const box = document.createElement('dialog');
   box.className = 'kv';
-  box.setAttribute('aria-label', '3D weapon viewer');
-  box.innerHTML = `<canvas tabindex="0" aria-label="Drag or use arrow keys to spin the weapon"></canvas>
+  box.setAttribute('aria-label', '3D knife viewer');
+  box.innerHTML = `<canvas tabindex="0" aria-label="Drag or use arrow keys to spin the knife"></canvas>
     <header><h2></h2><p></p><button data-close>Close</button></header>
-    <footer><div class="kv-groups"></div><div class="kv-list"></div><div class="kv-tools"><button data-spin aria-pressed="true">Auto spin</button><button data-reset>Reset view</button><button data-owned aria-pressed="false">Owned only</button></div></footer>`;
+    <footer><div class="kv-list"></div><div class="kv-tools"><button data-spin aria-pressed="true">Auto spin</button><button data-reset>Reset view</button><button data-all aria-pressed="false">Show all knives</button></div></footer>`;
   document.body.append(box);
   box.showModal();
   const $ = (q) => box.querySelector(q);
@@ -75,7 +65,7 @@ export function openWeaponViewer(startKey) {
   const spinner = new THREE.Group();
   scene.add(spinner);
 
-  let group = 'all', ownedOnly = false, current, token = 0, zoom = 1, spin = !matchMedia('(prefers-reduced-motion: reduce)').matches;
+  let all = false, current, token = 0, zoom = 1, spin = !matchMedia('(prefers-reduced-motion: reduce)').matches;
   let vx = 0, vy = 0, last = performance.now();
   const up = new THREE.Vector3(0, 1, 0), right = new THREE.Vector3(1, 0, 0);
   const turn = (x, y) => {
@@ -92,7 +82,7 @@ export function openWeaponViewer(startKey) {
     $('p').textContent = 'Loading...';
     draw();
     try {
-      const [gltf, tex] = await Promise.all([loader.loadAsync(WEAPONS[item.w].model), item.url ? new THREE.TextureLoader().loadAsync(item.url) : null]);
+      const [gltf, tex] = await Promise.all([loader.loadAsync(WEAPONS[item.w].skinModel || WEAPONS[item.w].model), item.url ? new THREE.TextureLoader().loadAsync(item.url) : null]);
       const model = gltf.scene;
       if (mine !== token) { dispose(model); tex?.dispose(); return; }
       if (tex) { tex.flipY = false; tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 8; }
@@ -113,35 +103,25 @@ export function openWeaponViewer(startKey) {
       const aligned = new THREE.Group().add(model);
       aligned.quaternion.setFromRotationMatrix(basis);
       const holder = new THREE.Group().add(aligned);
-      // Squat models like grenades are limited by height, so they clear the buttons.
-      holder.scale.setScalar(2 / Math.max(size[long], size[tall] * 1.8));
+      holder.scale.setScalar(2 / size[long]);
       spinner.children.forEach(dispose);
       spinner.clear();
       spinner.add(holder);
       reset();
       $('p').textContent = item.has ? '' : 'Preview only, you do not own this one';
     } catch (e) {
-      console.warn('[weapon viewer]', item.key, e);
-      if (mine === token) $('p').textContent = 'Could not load this weapon. Pick it again to retry.';
+      console.warn('[knife viewer]', item.key, e);
+      if (mine === token) $('p').textContent = 'Could not load this knife. Pick it again to retry.';
     }
   }
 
   function draw() {
-    const button = (textContent, pressed, onclick) => {
-      const b = Object.assign(document.createElement('button'), { textContent, onclick });
-      b.setAttribute('aria-pressed', pressed);
+    const items = list(all);
+    $('.kv-list').replaceChildren(...items.map((item) => {
+      const b = Object.assign(document.createElement('button'), { textContent: item.name, onclick: () => show(item) });
+      b.setAttribute('aria-pressed', item.key === current?.key);
       return b;
-    };
-    $('.kv-groups').replaceChildren(...Object.entries(GROUPS).map(([id, label]) => button(label, id === group, () => {
-      group = id;
-      draw();
-      $('.kv-list').scrollLeft = 0;
-      const items = list(group, ownedOnly);
-      if (items.length && !items.some((i) => i.key === current?.key)) show(items[0]);
-    })));
-    const items = list(group, ownedOnly);
-    $('.kv-list').replaceChildren(...items.map((item) => button(item.name, item.key === current?.key, () => show(item))));
-    if (!items.length) $('.kv-list').textContent = 'You do not own any weapons in this group yet.';
+    }));
   }
 
   // One pointer spins, two pinch to zoom.
@@ -175,7 +155,7 @@ export function openWeaponViewer(startKey) {
   setSpin(spin);
   $('[data-spin]').onclick = () => setSpin(!spin);
   $('[data-reset]').onclick = reset;
-  $('[data-owned]').onclick = () => { ownedOnly = !ownedOnly; $('[data-owned]').setAttribute('aria-pressed', ownedOnly); draw(); };
+  $('[data-all]').onclick = () => { all = !all; $('[data-all]').setAttribute('aria-pressed', all); draw(); };
   $('[data-close]').onclick = () => box.close();
   box.addEventListener('close', () => {
     token++;
@@ -194,7 +174,7 @@ export function openWeaponViewer(startKey) {
     const ratio = renderer.getPixelRatio();
     if (canvas.width !== Math.floor(w * ratio) || canvas.height !== Math.floor(h * ratio)) renderer.setSize(w, h, false);
     camera.aspect = w / h;
-    // Far enough that a 2-unit model fits on narrow screens too.
+    // Far enough that a 2-unit knife fits on narrow screens too.
     camera.position.z = zoom * Math.max(1, 1.5 / camera.aspect) * 4.6;
     camera.updateProjectionMatrix();
     if (!points.size) {
@@ -204,8 +184,10 @@ export function openWeaponViewer(startKey) {
     renderer.render(scene, camera);
   });
 
-  // Start on the skin that was clicked, else the first weapon.
-  const items = list(group, ownedOnly);
-  show(items.find((i) => i.key === startKey) || items[0]);
-  $('.kv-list [aria-pressed="true"]')?.scrollIntoView({ block: 'nearest', inline: 'center' });
+  // Start on the knife that was clicked, else the equipped one, else the first.
+  const d = load();
+  const wanted = startKey || `${d.equipped.knife}:${d.equipped[d.equipped.knife]}`;
+  let items = list(all);
+  if (startKey && !items.some((i) => i.key === startKey)) { all = true; $('[data-all]').setAttribute('aria-pressed', true); items = list(all); }
+  show(items.find((i) => i.key === wanted) || items[0]);
 }

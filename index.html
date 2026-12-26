@@ -126,8 +126,7 @@ const gear={primary:{ak47:"AK-47",m4a4:"M4A4",m4a1s:"M4A1-S",ssg08:"SSG 08",awp:
 function loadout(){
  let pick={primary:"ak47",secondary:"usps"};try{Object.assign(pick,JSON.parse(localStorage.getItem("amnesis-loadout")))}catch{}
  $("#load").onclick=null;
- $("#load").innerHTML="<h2>Loadout</h2><p>Used in Freeroam.</p><div class=\"opts\"><button id=\"va\">View all weapons in 3D</button></div>"+Object.entries(gear).map(([s,l])=>`<h3>${s.toUpperCase()}</h3><div class="opts">${Object.entries(l).map(([id,n])=>`<button data-s="${s}" data-w="${id}" aria-selected="${pick[s]==id}"><img src="/assets/icons/${id}.svg" alt="" height="28"><br>${n}</button>`).join("")}</div>`).join("");
- $("#va").onclick=()=>window.openViewer();
+ $("#load").innerHTML="<h2>Loadout</h2><p>Used in Freeroam.</p>"+Object.entries(gear).map(([s,l])=>`<h3>${s.toUpperCase()}</h3><div class="opts">${Object.entries(l).map(([id,n])=>`<button data-s="${s}" data-w="${id}" aria-selected="${pick[s]==id}"><img src="/assets/icons/${id}.svg" alt="" height="28"><br>${n}</button>`).join("")}</div>`).join("");
  document.querySelectorAll("[data-s]").forEach(b=>b.onclick=()=>{pick[b.dataset.s]=b.dataset.w;try{localStorage.setItem("amnesis-loadout",JSON.stringify(pick))}catch{}loadout()});
 }
 const feeds={u:"<p><h3>Bot economy</h3>Bots now buy their guns.</p><p><h3>Squad lobbies</h3>Invite friends with a room code.</p><p><h3>Gunplay fixes</h3>Tighter recoil and faster reloads.</p>",v:"<p><h3>v0.2 (current version)</h3>Your build is up to date.</p>"};
@@ -149,8 +148,6 @@ addEventListener("resize", draw);
 setMap(Math.max(0, maps.findIndex((map) => map.id === saved)));
 import { renderStore } from "/src/game/store.js";
 window.openStore = renderStore;
-import { openWeaponViewer } from "/src/game/knifeViewer.js";
-window.openViewer = openWeaponViewer;
 import { QUESTS, stats as questStats } from "/src/game/quests.js";
 window.openQuests = (el) => { const s = questStats(); el.onclick = null; el.innerHTML = "<h2>Quests</h2>" + QUESTS.map(([name, key, goal, pay]) => { const n = Math.min(goal, s[key] || 0); return `<p><b>${name}</b> — ${key.replace("dmkills", "deathmatch kills").replace("nadekills", "grenade kills").replace("wingwins", "wingman wins").replace("heads", "headshots").replace("rounds", "round wins").replace("matches", "match wins")} ${n}/${goal} · ${n >= goal ? "DONE" : pay + " CR"}</p><div class="bar"><i style="width:${100 * n / goal}%"></i></div>`; }).join(""); };
 window.findServers = (el, join) => {
