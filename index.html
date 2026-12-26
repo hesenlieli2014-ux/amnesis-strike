@@ -140,7 +140,7 @@ function frame(t){
 function loop(t){frame(t);requestAnimationFrame(loop)}
 if(!calm)requestAnimationFrame(loop);
 function setMap(i){m=i;$("#map").textContent="Map: "+maps[m].name;$("#desc").textContent=maps[m].desc;try{localStorage.setItem("amnesis-map",maps[m].id)}catch{}draw()}
-function open(title,html){$("#d h2").textContent=title;$("#d div").innerHTML=html;if(!$("#d").open)$("#d").showModal()}
+function openDialog(title,html){$("#d h2").textContent=title;$("#d div").innerHTML=html;if(!$("#d").open)$("#d").showModal()}
 const stats=()=>{if(window.__amnesis_user)return window.__amnesis_user.stats;try{return JSON.parse(localStorage.getItem("amnesis-stats"))||{}}catch{return{}}};
 const tabs={Home:"",Loadout:"",Quests:"",Store:"",Stats:"",Settings:'<div id="settings-menu"></div>'};
 Object.keys(tabs).forEach((t,i)=>{const b=document.createElement("button");b.textContent=t;b.setAttribute("aria-selected",!i);b.onclick=()=>{$("main").classList.toggle("lo",t!="Home");document.querySelectorAll("nav button").forEach(o=>o.setAttribute("aria-selected",o==b));if(t=="Loadout")loadout();else if(t=="Store")window.openStore($("#load"));else if(t=="Quests")window.openQuests($("#load"));else{$("#load").onclick=null;const s=stats();$("#load").innerHTML="<h2>"+t+"</h2>"+(t=="Stats"?`<p>Kills: ${s.kills||0}<br>Deaths: ${s.deaths||0}<br>Headshots: ${s.kills?Math.round(100*(s.heads||0)/s.kills):0}%</p>`:tabs[t]);if(t=="Settings"&&window.renderSettings)window.renderSettings($("#settings-menu"))}};$("nav").append(b)});
@@ -155,9 +155,9 @@ const feeds={u:"<p><h3>Bot economy</h3>Bots now buy their guns.</p><p><h3>Squad 
 ["u","v"].forEach(k=>$("#"+k).onclick=()=>{$("#feed").innerHTML=feeds[k];["u","v"].forEach(j=>$("#"+j).setAttribute("aria-selected",j==k))});
 $("#feed").innerHTML=feeds.u;
 {const s=stats(),n=s.day===new Date().toDateString()?Math.min(25,s.daily):0;$("#dn").textContent=n;$("#db").style.width=n*4+"%"}
-$("#map").onclick=()=>{open("Choose a map",maps.map((p,i)=>`<button data-i="${i}" aria-selected="${i==m}">${p.name}</button>`).join(""));document.querySelectorAll("[data-i]").forEach(b=>b.onclick=()=>{setMap(+b.dataset.i);$("#d").close()})};
+$("#map").onclick=()=>{openDialog("Choose a map",maps.map((p,i)=>`<button data-i="${i}" aria-selected="${i==m}">${p.name}</button>`).join(""));document.querySelectorAll("[data-i]").forEach(b=>b.onclick=()=>{setMap(+b.dataset.i);$("#d").close()})};
 $("#play").onclick=()=>window.location.href="game.html?map="+maps[m].id;
-$("#multi").onclick=()=>{const code=Math.random().toString(36).slice(2,7).toUpperCase();open("Multiplayer",`<p><button id="mk">Create room ${code}</button></p><p><input id="rc" maxlength="5" placeholder="Room code"> <button id="jn">Join</button></p><p>Send friends the code. 1 v 1, no bots.</p><h3>Server browser</h3><button id="rf">Refresh</button><div id="sl"></div>`);const find=()=>window.findServers($("#sl"),c=>go(c));$("#rf").onclick=find;const go=(c,h)=>c&&(location.href="game.html?room="+encodeURIComponent(c)+(h?"&host=1&map="+maps[m].id:""));$("#mk").onclick=()=>go(code,true);$("#jn").onclick=()=>go($("#rc").value.trim().toUpperCase());find()};
+$("#multi").onclick=()=>{const code=Math.random().toString(36).slice(2,7).toUpperCase();openDialog("Multiplayer",`<p><button id="mk">Create room ${code}</button></p><p><input id="rc" maxlength="5" placeholder="Room code"> <button id="jn">Join</button></p><p>Send friends the code. 1 v 1, no bots.</p><h3>Server browser</h3><button id="rf">Refresh</button><div id="sl"></div>`);const find=()=>window.findServers($("#sl"),c=>go(c));$("#rf").onclick=find;const go=(c,h)=>c&&(location.href="game.html?room="+encodeURIComponent(c)+(h?"&host=1&map="+maps[m].id:""));$("#mk").onclick=()=>go(code,true);$("#jn").onclick=()=>go($("#rc").value.trim().toUpperCase());find()};
 </script>
 <script type="module">
 import { MAPS } from "/src/world/maps/index.js";
