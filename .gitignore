@@ -2,6 +2,7 @@
 .env*
 !.env.example
 gifts.json
+users.json
 
 # Generated / local files
 node_modules/

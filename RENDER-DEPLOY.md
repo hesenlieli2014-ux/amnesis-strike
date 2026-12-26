@@ -17,8 +17,9 @@
 1. Open https://dashboard.render.com/ and choose **New > Blueprint** if using `render.yaml`, or **New > Web Service** and connect the repository.
 2. Choose the `amnesis-strike` repository and branch.
 3. Select the **Free** instance plan.
-4. If prompted, set `ADMIN_KEY` to a new long random secret. Do not reuse the old local `.env.admin` key.
-5. Deploy. Render uses:
+4. Set `ADMIN_KEY` to a new long random secret. Do not reuse the old local `.env.admin` key.
+5. Set `GOOGLE_CLIENT_ID` to your Google OAuth 2.0 Client ID (from the Google Cloud Console). You also need to add your Render origin (e.g. `https://amnesis-strike-....onrender.com`) as an authorized JavaScript origin in the Google Cloud Console, or sign-in will fail.
+6. Deploy. Render uses:
    - Build: `npm ci && npm run build`
    - Start: `npm start`
    - Health check: `/healthz`

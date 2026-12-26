@@ -21,8 +21,12 @@ import { createTouchControls, isTouch } from './game/touch.js';
 import * as shop from './game/shop.js';
 import { loadAgents } from './game/agents.js';
 import { loadSettings, settingsMarkup, bindSettingsForm } from './game/settings.js';
+import { isLoggedIn, restoreSession } from '../auth.js';
 
 const canvas = document.querySelector('#scene');
+
+// Restore any existing Google session so stats/credits follow the account.
+restoreSession().catch(() => {});
 const overlay = document.querySelector('#overlay');
 const modeButtons = [...document.querySelectorAll('[data-mode]')];
 const resumeButton = document.querySelector('#resume');
@@ -473,15 +477,17 @@ function gunSound(gun, from) { soundAt(WEAPONS[gun]?.sound?.shot ?? 'far_ak47', 
 // Lifetime stats and the daily headshot mission, shown in the menu.
 function track(key) {
   for (const done of progress(key)) showToast(done, 3000);
-  try {
-    const s = JSON.parse(localStorage.getItem('amnesis-stats')) || {};
-    if (key === 'heads') {
-      const day = new Date().toDateString();
-      if (s.day !== day) { s.day = day; s.daily = 0; }
-      if ((s.daily += 1) === 25) { shop.earn(250); showToast('DAILY MISSION DONE // +250 CR', 3000); }
-    }
-    localStorage.setItem('amnesis-stats', JSON.stringify(s));
-  } catch { /* storage blocked */ }
+  if (!isLoggedIn()) {
+    try {
+      const s = JSON.parse(localStorage.getItem('amnesis-stats')) || {};
+      if (key === 'heads') {
+        const day = new Date().toDateString();
+        if (s.day !== day) { s.day = day; s.daily = 0; }
+        if ((s.daily += 1) === 25) { shop.earn(250); showToast('DAILY MISSION DONE // +250 CR', 3000); }
+      }
+      localStorage.setItem('amnesis-stats', JSON.stringify(s));
+    } catch { /* storage blocked */ }
+  }
 }
 const result = document.createElement('div');
 result.style.cssText = 'position:fixed;inset:30% 0 auto;z-index:20;text-align:center;font:900 48px system-ui;color:#fff;text-shadow:0 3px 14px #000;pointer-events:none';

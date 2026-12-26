@@ -3,6 +3,7 @@ import { existsSync, readFileSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import { attachRelay } from './relay.js';
 import { giftsApi } from './giftsApi.js';
+import { authMiddleware } from './authApi.js';
 
 // Unknown page addresses get 404.html, in dev and preview as in server.js.
 function notFound(server, roots, page) {
@@ -29,7 +30,10 @@ const relay = {
 
 function giftsPlugin() {
   const api = giftsApi();
-  const use = (s) => { s.middlewares.use((req, res, next) => { if (!api(req, res)) next(); }); };
+  const use = (s) => {
+    s.middlewares.use(authMiddleware());
+    s.middlewares.use((req, res, next) => { if (!api(req, res)) next(); });
+  };
   return { name: 'gifts-api', configureServer: use, configurePreviewServer: use };
 }
 

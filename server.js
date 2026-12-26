@@ -4,11 +4,18 @@ import { extname, isAbsolute, join, normalize, relative, resolve } from 'node:pa
 import { fileURLToPath } from 'node:url';
 import { attachRelay } from './relay.js';
 import { giftsApi } from './giftsApi.js';
+import { authMiddleware, sendJson } from './authApi.js';
 
 const root = resolve(fileURLToPath(new URL('.', import.meta.url)));
 const distDir = join(root, 'dist');
 const port = Number.parseInt(process.env.PORT ?? '8080', 10);
 const host = process.env.HOST ?? '0.0.0.0';
+
+// Load local .env for development (never committed; Render uses its own env vars).
+try { process.loadEnvFile(fileURLToPath(new URL('./.env', import.meta.url))); } catch { /* not there */ }
+
+const handleAuth = authMiddleware();
+
 
 if (!existsSync(distDir)) {
   console.error('The production bundle was not found. Run "npm run build" first.');
@@ -56,6 +63,13 @@ function resolveRequestPath(requestUrl) {
 const gifts = giftsApi();
 const server = createServer((request, response) => {
   const pathname = new URL(request.url ?? '/', 'http://localhost').pathname;
+  if (pathname.startsWith('/auth/') || pathname.startsWith('/api/user/')) {
+    handleAuth(request, response).catch((err) => {
+      console.error('Auth error:', err);
+      sendJson(response, 503, { error: 'Auth service is not answering. Try again.' });
+    });
+    return;
+  }
   if (pathname === '/healthz') {
     response.writeHead(200, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' });
     response.end(JSON.stringify({ ok: true, service: 'amnesis-strike' }));
