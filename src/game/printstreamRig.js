@@ -88,6 +88,8 @@ export function createPrintstreamRig({ root, skin, clips, arms, meshes, agent, t
 
   const scale = new THREE.Matrix4().makeScale(INCH, INCH, INCH);
   const pose = new THREE.Matrix4();
+  // Along the bone, across the knuckles, through the palm.
+  const slim = new THREE.Matrix4().makeScale(1, 0.88, 0.54);
   const back = new THREE.Matrix4();
 
   // Pose the arms to match whatever the knife is doing right now.
@@ -109,7 +111,11 @@ export function createPrintstreamRig({ root, skin, clips, arms, meshes, agent, t
     };
     for (const [name, bone] of bones) {
       const p = at(name), q = bindPos.get(name);
-      frame(name, at, pose).multiply(rest.get(name));
+      frame(name, at, pose);
+      // The game's gloves are much thicker than the hands this was animated with, so the
+      // handles sink into the palm. Slim hands and fingers without shortening them.
+      if (/^(hand|finger)_/.test(name)) pose.multiply(slim);
+      pose.multiply(rest.get(name));
       bone.matrix.makeTranslation(p.x, p.y, p.z).multiply(pose).multiply(scale).multiply(back.makeTranslation(-q.x, -q.y, -q.z));
       bone.matrixWorldNeedsUpdate = true;
     }
