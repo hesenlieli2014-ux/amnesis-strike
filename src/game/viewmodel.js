@@ -1,4 +1,4 @@
-import { PRINTSTREAM_FIT } from './printstreamFit.js';
+import { createPrintstreamRig } from './printstreamRig.js';
 import * as THREE from 'three';
 import { TEAMS } from './agents.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
@@ -167,27 +167,6 @@ function bindDual(gun, bones) {
   }
 }
 
-// Put the Printstream mesh on the original butterfly's bound bones, part by part, so it
-// sits in the hand and flips exactly in time with the arm animations.
-function bindPrintstream(gun, skin) {
-  const [base] = skinnedMeshes(gun);
-  const names = base.skeleton.bones.map((b) => b.name);
-  // bindGun swaps the root bone for the rig's weapon_offset, so names still line up.
-  const { bones, boneInverses } = base.skeleton;
-  const PART = { def_l_handle: 'weapon_offset', def_r_handle: 'rear', def_r_clip: 'lock' };
-  const meshes = skinnedMeshes(skin);
-  for (const mesh of meshes) {
-    const fit = mesh.skeleton.bones.map((b) => {
-      const k = Math.max(0, names.indexOf(PART[b.name] || 'blade'));
-      const m = PRINTSTREAM_FIT[b.name === 'def_r_clip' ? 'def_r_handle' : b.name] || PRINTSTREAM_FIT.def_c_obj_01;
-      return { bone: bones[k], inverse: boneInverses[k].clone().multiply(new THREE.Matrix4().set(...m)) };
-    });
-    mesh.bind(new THREE.Skeleton(fit.map((f) => f.bone), fit.map((f) => f.inverse)), mesh.bindMatrix);
-  }
-  for (const old of skinnedMeshes(gun)) old.removeFromParent();
-  gun.add(...meshes);
-}
-
 // The Molotov's skinned first-person model uses a different skeleton layout:
 // its root is `weapon`, with bottle and lighter joints beneath it. Retarget
 // every matching joint to the Molotov viewmodel rig instead of looking for the
@@ -302,6 +281,8 @@ export async function createViewmodel() {
     if (!current.mixer || !name) return null;
     const action = current.actions.get(name);
     if (!action) return null;
+    // The Printstream's bind pose is far off screen, so a partial blend would flicker: always cut.
+    if (current.follow) fade = 0;
     // fade 0 cuts straight to the clip: fading a restarted clip in from zero makes the gun shake.
     if (!fade) current.mixer.stopAllAction();
     else if (current.activeAction && current.activeAction !== action) current.activeAction.fadeOut(fade);
@@ -381,12 +362,6 @@ export async function createViewmodel() {
       weaponAnchor.add(gun);
     } else {
       bindGun(gun, bones);
-      if (printGltf) {
-        const skin = cloneSkinned(printGltf.scene);
-        cloneMaterials(skin);
-        ensureVisibleMaterials(skin);
-        bindPrintstream(gun, skin);
-      }
     }
     // The forearm mesh has no texture of its own, so give it a flat glove colour.
     bindArms(arms, agentGltf.scene, bones, AGENT_TO_MESH.clone().invert());
@@ -404,11 +379,30 @@ export async function createViewmodel() {
     current.muzzleObject = bones.get('muzzle') || bones.get('weapon_offset');
 
     // Mixer (only if clips exist).
+    current.follow = null;
     if (clips.length) {
-      const mixer = new THREE.AnimationMixer(rig);
-      for (const clip of clips) mixer.clipAction(clip);
+      let mixer = new THREE.AnimationMixer(rig);
+      if (printGltf) {
+        // Pose the arms in their idle grip, then let the Printstream's own clips take over.
+        mixer.clipAction(THREE.AnimationClip.findByName(clips, def.anim?.idle || 'idle')).play();
+        mixer.update(0);
+        const [base] = skinnedMeshes(gun);
+        const k = base.skeleton.bones.findIndex((b, n) => b === bones.get('blade') && n > 0);
+        const skin = cloneSkinned(printGltf.scene);
+        cloneMaterials(skin);
+        ensureVisibleMaterials(skin);
+        const own = createPrintstreamRig({
+          root, skin, clips: printGltf.animations, arm: bones.get('armUpperShoulder_R'),
+          blade: { bone: base.skeleton.bones[k], inverse: base.skeleton.boneInverses[k] },
+        });
+        root.remove(gun);
+        mixer = own.mixer;
+        current.follow = own.follow;
+        for (const [name, action] of own.actions) current.actions.set(name, action);
+      } else {
+        for (const clip of clips) current.actions.set(clip.name, mixer.clipAction(clip));
+      }
       current.mixer = mixer;
-      for (const clip of clips) current.actions.set(clip.name, mixer.clipAction(clip));
       
       const idle = def.anim?.idle || 'idle';
       mixer.addEventListener('finished', (e) => {
@@ -479,6 +473,7 @@ export async function createViewmodel() {
   let sprintBlend = 0;
   function update(dt, { lookDelta, bobPhase, bobAmount, sprint = false, strafe = 0 }) {
     if (current.mixer) current.mixer.update(dt);
+    current.follow?.();
 
     const targetSwayX = THREE.MathUtils.clamp((lookDelta?.x || 0) * -0.00035, -0.04, 0.04);
     const targetSwayY = THREE.MathUtils.clamp((lookDelta?.y || 0) * -0.00025, -0.03, 0.03);
@@ -515,6 +510,7 @@ export async function createViewmodel() {
     action.reset().setLoop(THREE.LoopOnce).play();
     action.time = Math.min(p, 0.999) * action.getClip().duration;
     current.mixer.update(0);
+    current.follow?.();
   }
 
   function resize(w, h) {
