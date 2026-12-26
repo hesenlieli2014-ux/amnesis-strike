@@ -1,6 +1,7 @@
 // Shared sign-in (Firebase) API for the dev server (vite.config.js) and the
 // production server (server.js). Handles session cookies and user data.
 import { users, auth, isConfigured } from './users.js';
+import { event, spend, claim } from './rewards.js';
 import { cleanNick } from './src/game/nickname.js';
 
 const SESSION_COOKIE = 'amnesis_session';
@@ -86,16 +87,21 @@ async function handle(req, res) {
     const isObject = (v) => v && typeof v === 'object' && !Array.isArray(v);
     const amount = body.amount;
     let saved;
-    if (pathname === '/api/user/stats' && isObject(body.stats)) saved = await users.update(id, { stats: { ...user.stats, ...body.stats } });
-    else if (pathname === '/api/user/nick') {
+    if (pathname === '/api/user/event') {
+      const result = await event(id, body.key);
+      return sendJson(res, 200, { ...publicUser(result.user), messages: result.messages });
+    }
+    if (pathname === '/api/user/claim') return sendJson(res, 200, publicUser(await claim(id)));
+    if (pathname === '/api/user/skins') {
+      const done = isObject(body.skins) && await spend(id, body.skins);
+      return done ? sendJson(res, 200, publicUser(done)) : sendJson(res, 400, { error: 'That change is not allowed.' });
+    }
+    if (pathname === '/api/user/nick') {
       const nick = cleanNick(body.nick);
       if (!nick) return sendJson(res, 400, { error: 'Use 3-16 letters or numbers, and no rude or reserved words.' });
       saved = await users.update(id, { nick });
     }
     else if (pathname === '/api/user/loadout' && isObject(body.loadout)) saved = await users.update(id, { loadout: body.loadout });
-    else if (pathname === '/api/user/skins' && isObject(body.skins)) saved = await users.update(id, { skins: body.skins });
-    else if (pathname === '/api/user/credits' && Number.isInteger(amount) && amount >= 1 && amount <= 100000) saved = await users.addCredits(id, amount);
-    else if (pathname === '/api/user/credits/set' && Number.isInteger(amount) && amount >= 0) saved = await users.update(id, { credits: amount });
     else return sendJson(res, 400, { error: 'Bad request.' });
     return sendJson(res, 200, { ok: true, ...publicUser(saved) });
   }

@@ -2,7 +2,7 @@
 // When a user is signed in with Google, data lives on the server (tied to the
 // Google account). Otherwise it stays in this browser's localStorage as before.
 import { SKINS, KNIVES } from './weaponDefs.js';
-import { isLoggedIn, getUser } from '../auth.js';
+import { isLoggedIn, getUser, sync } from '../auth.js';
 
 const KEY = 'amnesis-skins';
 
@@ -29,18 +29,10 @@ export function load() {
 export async function save(data) {
   if (isLoggedIn()) {
     const u = getUser();
-    const skins = { credits: data.credits, owned: data.owned, equipped: data.equipped };
+    const skins = { ...u.skins, credits: data.credits, owned: data.owned, equipped: data.equipped };
+    const before = u.skins;
     u.skins = skins;
-    try {
-      const res = await fetch('/api/user/skins', {
-        method: 'POST', credentials: 'include',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ id: u.id, skins }),
-      });
-      if (!res.ok) throw new Error('Skin save failed.');
-    } catch (err) { console.error('Server skin save failed, falling back to localStorage.', err); }
-    // Also mirror locally so reads are instant.
-    try { localStorage.setItem(KEY, JSON.stringify(data)); } catch {}
+    try { await sync('skins', { skins }); } catch (err) { u.skins = before; console.error(err); }
     return;
   }
   try { localStorage.setItem(KEY, JSON.stringify(data)); } catch { /* storage blocked */ }
@@ -64,6 +56,7 @@ export function equipItem(d, weapon, skin) {
   if (KNIVES.includes(weapon)) d.equipped.knife = weapon;
 }
 export function earn(amount) {
+  if (isLoggedIn()) return; // the server pays signed-in players
   const d = load();
   d.credits += amount;
   save(d);
@@ -78,6 +71,7 @@ export function playerId() {
   return d.id;
 }
 export async function claimGifts() {
+  if (isLoggedIn()) { await sync('claim').catch(() => {}); return; }
   try {
     const gifts = await (await fetch(`/api/gifts?player=${playerId()}`, { cache: 'no-store' })).json();
     const d = load();

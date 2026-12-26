@@ -101,6 +101,19 @@ export async function saveUserStats(stats) {
   return res.ok;
 }
 
+// Sends something to the server and takes over the stats and credits it answers with.
+export async function sync(path, extra = {}) {
+  const res = await fetch(`/api/user/${path}`, {
+    method: 'POST', credentials: 'include',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ id: currentUser.id, ...extra }),
+  });
+  const data = await res.json();
+  if (!res.ok) throw new Error(data.error || 'Could not save.');
+  Object.assign(currentUser, { stats: data.stats, skins: data.skins });
+  return data;
+}
+
 export async function saveNick(nick) {
   if (!currentUser) throw new Error('Sign in to choose a name.');
   const res = await fetch('/api/user/nick', {

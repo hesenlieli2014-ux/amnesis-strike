@@ -21,7 +21,7 @@ import { createTouchControls, isTouch } from './game/touch.js';
 import * as shop from './game/shop.js';
 import { loadAgents } from './game/agents.js';
 import { loadSettings, settingsMarkup, bindSettingsForm } from './game/settings.js';
-import { isLoggedIn, restoreSession } from './auth.js';
+import { isLoggedIn, restoreSession, sync } from './auth.js';
 import { myName, label, setPeerName } from './game/names.js';
 
 const canvas = document.querySelector('#scene');
@@ -477,6 +477,10 @@ function gunSound(gun, from) { soundAt(WEAPONS[gun]?.sound?.shot ?? 'far_ak47', 
 
 // Lifetime stats and the daily headshot mission, shown in the menu.
 function track(key) {
+  if (isLoggedIn()) {
+    sync('event', { key }).then((data) => data.messages.forEach((text) => showToast(text, 3000))).catch(() => {});
+    return;
+  }
   for (const done of progress(key)) showToast(done, 3000);
   if (!isLoggedIn()) {
     try {
