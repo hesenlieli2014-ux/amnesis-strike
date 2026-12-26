@@ -8,21 +8,23 @@ export function createNet(room, { match, player, camera, THREE, mapId, hooks }) 
   // Which side each of the two players holds. The host keeps the real copy.
   const lobby = { host: null, guest: null };
   const other = (side) => (side === 'ct' ? 't' : 'ct');
-  const share = () => { send({ k: 'lobby', ...lobby, map: mapId }); hooks.lobby(); };
+  const sendName = () => send({ k: 'name', name: hooks.myName() });
+  const share = () => { sendName(); send({ k: 'lobby', ...lobby, map: mapId }); hooks.lobby(); };
   ws.onmessage = ({ data }) => {
     const m = JSON.parse(data);
     if (m.k === 'welcome') {
       ({ id, host } = m);
-      if (!host) { match.puppet = id; send({ k: 'hello' }); }
+      if (!host) { match.puppet = id; send({ k: 'hello' }); sendName(); }
       hooks.lobby();
       hooks.status(host ? `ROOM ${room} // YOU HOST` : m.waiting ? `ROOM ${room} // WAITING FOR HOST. CHECK THE CODE` : `ROOM ${room} // JOINED`);
+    } else if (m.k === 'name') { hooks.name(m.name);
     } else if (m.k === 'chat') { hooks.chat(m.text);
     } else if (m.k === 'shot') {
       hooks.shot(m.a, m.b, m.gun);
     } else if (m.k === 'nade') { if (!host) hooks.nade(m.p, m.v, undefined, m.t); else if (match.nade(m.from, m.p, m.v, m.t)) hooks.nade(m.p, m.v, m.from, m.t);
     } else if (m.k === 'correct') { match.correct(m.p);
     } else if (m.k === 'deny') { hooks.denied(m.item);
-    } else if (m.k === 'hosthere') { send({ k: 'hello' }); hooks.status(`ROOM ${room} // JOINED`);
+    } else if (m.k === 'hosthere') { send({ k: 'hello' }); sendName(); hooks.status(`ROOM ${room} // JOINED`);
     } else if (m.k === 'reward') { match.reward();
     } else if (m.k === 'kill') { match.reward(); hooks.kill(m.head);
     } else if (m.k === 'act') {
@@ -50,6 +52,7 @@ export function createNet(room, { match, player, camera, THREE, mapId, hooks }) 
     get host() { return host; },
     get ready() { return Boolean(id) && ws.readyState === 1; },
     lobby,
+    sendName,
     // False if that side belongs to the other player.
     pick(side) {
       if (host) {

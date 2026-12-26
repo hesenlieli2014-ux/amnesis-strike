@@ -1,8 +1,8 @@
 import { WebSocketServer } from 'ws';
 
 // What each side may send. Anything else is dropped, so a joiner cannot pose as the host.
-const FROM_HOST = new Set(['lobby', 'snap', 'event', 'shot', 'nade', 'act', 'reward', 'kill', 'correct', 'deny', 'chat']);
-const FROM_GUEST = new Set(['hello', 'pick', 'join', 'state', 'hit', 'buy', 'act', 'shot', 'nade', 'chat']);
+const FROM_HOST = new Set(['lobby', 'snap', 'event', 'shot', 'nade', 'act', 'reward', 'kill', 'correct', 'deny', 'chat', 'name']);
+const FROM_GUEST = new Set(['hello', 'pick', 'join', 'state', 'hit', 'buy', 'act', 'shot', 'nade', 'chat', 'name']);
 
 // Room relay on /mp. The first player in a room hosts; everyone else talks to the host.
 export function attachRelay(server) {

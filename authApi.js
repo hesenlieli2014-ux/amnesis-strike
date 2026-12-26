@@ -1,6 +1,7 @@
 // Shared sign-in (Firebase) API for the dev server (vite.config.js) and the
 // production server (server.js). Handles session cookies and user data.
 import { users, auth, isConfigured } from './users.js';
+import { cleanNick } from './src/game/nickname.js';
 
 const SESSION_COOKIE = 'amnesis_session';
 const SESSION_MAX_AGE = 14 * 24 * 60 * 60 * 1000; // 14 days is Firebase's maximum
@@ -17,7 +18,7 @@ function cookie(req, value, maxAgeMs) {
   return `${SESSION_COOKIE}=${value}; Path=/; HttpOnly; SameSite=Lax; Max-Age=${maxAgeMs / 1000}${secure}`;
 }
 
-const publicUser = ({ id, shortId, email, name, picture, stats, loadout, credits, skins }) =>
+const publicUser = ({ id, shortId, nick, email, name, picture, stats, loadout, credits, skins }) =>
   ({ id, shortId, email, name, picture, stats, loadout, credits, skins });
 
 const readBody = (req, limit) => new Promise((resolve, reject) => {
@@ -86,6 +87,11 @@ async function handle(req, res) {
     const amount = body.amount;
     let saved;
     if (pathname === '/api/user/stats' && isObject(body.stats)) saved = await users.update(id, { stats: { ...user.stats, ...body.stats } });
+    else if (pathname === '/api/user/nick') {
+      const nick = cleanNick(body.nick);
+      if (!nick) return sendJson(res, 400, { error: 'Use 3-16 letters or numbers, and no rude or reserved words.' });
+      saved = await users.update(id, { nick });
+    }
     else if (pathname === '/api/user/loadout' && isObject(body.loadout)) saved = await users.update(id, { loadout: body.loadout });
     else if (pathname === '/api/user/skins' && isObject(body.skins)) saved = await users.update(id, { skins: body.skins });
     else if (pathname === '/api/user/credits' && Number.isInteger(amount) && amount >= 1 && amount <= 100000) saved = await users.addCredits(id, amount);

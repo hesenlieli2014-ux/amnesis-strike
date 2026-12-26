@@ -101,6 +101,18 @@ export async function saveUserStats(stats) {
   return res.ok;
 }
 
+export async function saveNick(nick) {
+  if (!currentUser) throw new Error('Sign in to choose a name.');
+  const res = await fetch('/api/user/nick', {
+    method: 'POST', credentials: 'include',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ id: currentUser.id, nick }),
+  });
+  const data = await res.json();
+  if (!res.ok) throw new Error(data.error || 'Could not save the name.');
+  setUser({ ...currentUser, nick: data.nick });
+}
+
 export async function saveUserLoadout(loadout) {
   if (!currentUser) return false;
   currentUser.loadout = { ...loadout };

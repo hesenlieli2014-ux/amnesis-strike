@@ -87,6 +87,7 @@ main.lo #load{display:block}main.lo>aside,main.lo>section{display:none}
  <button id="play">PLAY</button>
  <button id="map"></button>
  <button id="multi">Multiplayer</button>
+ <button id="nick"></button>
  <div id="google-btn"></div>
  <div id="profile" class="profile" hidden>
   <img id="profile-pic" alt="">
@@ -163,7 +164,7 @@ $("#multi").onclick=()=>{const code=Math.random().toString(36).slice(2,7).toUppe
 <script type="module">
 import { MAPS } from "/src/world/maps/index.js";
 import { settingsMarkup, bindSettingsForm } from "/src/game/settings.js";
-import { initGoogleSignIn, isLoggedIn, getUser, onAuthChange, signOut, saveUserStats, saveUserLoadout, addUserCredits } from "/src/auth.js";
+import { initGoogleSignIn, isLoggedIn, getUser, onAuthChange, signOut, saveNick, saveUserStats, saveUserLoadout, addUserCredits } from "/src/auth.js";
 maps = MAPS;
 window.renderSettings = (el) => { el.innerHTML = settingsMarkup(); el._settingsForm = el._settingsForm || bindSettingsForm(el); el._settingsForm.sync(); };
 let saved = null;
@@ -198,7 +199,7 @@ function showAuth(user) {
     googleBtn.hidden = true;
     profile.hidden = false;
     profilePic.src = user.picture || 'https://ssl.gstatic.com/ui/v1/icons/mail/rfr/default_avatar_2x.png';
-    profileName.textContent = user.name || user.email;
+    profileName.textContent = myName();
   } else {
     googleBtn.hidden = false;
     profile.hidden = true;
@@ -211,6 +212,16 @@ initGoogleSignIn(googleBtn).catch((err) => {
 });
 
 onAuthChange(showAuth);
+
+import { myName } from "/src/game/names.js";
+const nickButton = $("#nick");
+onAuthChange(() => { nickButton.textContent = "Name: " + myName(); });
+nickButton.onclick = () => {
+  if (!isLoggedIn()) return openDialog("Your name", "<p>You are playing as a guest. Sign in with Google to choose a name.</p>");
+  openDialog("Your name", '<p><input id="ni" maxlength="16" placeholder="3-16 characters"> <button id="ns">Save</button></p><p id="ne" role="alert"></p>');
+  $("#ni").value = myName();
+  $("#ns").onclick = () => saveNick($("#ni").value).then(() => $("#d").close()).catch((err) => { $("#ne").textContent = err.message; });
+};
 profileSignout.onclick = async () => { await signOut(); };
 
 // Expose the signed-in user on window so the inline menu script can read it.

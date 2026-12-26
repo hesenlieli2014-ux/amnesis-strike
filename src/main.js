@@ -22,11 +22,12 @@ import * as shop from './game/shop.js';
 import { loadAgents } from './game/agents.js';
 import { loadSettings, settingsMarkup, bindSettingsForm } from './game/settings.js';
 import { isLoggedIn, restoreSession } from './auth.js';
+import { myName, label, setPeerName } from './game/names.js';
 
 const canvas = document.querySelector('#scene');
 
 // Restore any existing Google session so stats/credits follow the account.
-restoreSession().catch(() => {});
+const session = restoreSession().catch(() => {});
 const overlay = document.querySelector('#overlay');
 const modeButtons = [...document.querySelectorAll('[data-mode]')];
 const resumeButton = document.querySelector('#resume');
@@ -532,7 +533,7 @@ const match = createMatch({
       gunSound(gun, from);
     },
     onHurt: () => triggerDamageFlash(),
-    onKill: (...kill) => { killMessage(...kill); net?.event(`${kill[0]} killed ${kill[1]}`); },
+    onKill: (...kill) => { killMessage(...kill); net?.event(`${label(kill[0])} killed ${label(kill[1])}`); },
     onRespawn: () => rearm(),
     onBotNade: (origin, velocity, bot) => { grenades.throwNade(origin, velocity, true, bot, 'hegrenade'); net?.nade(origin, velocity, 'hegrenade'); },
     onEvent: (message) => { showToast(message, 2500); net?.event(message); },
@@ -564,7 +565,9 @@ if (room) {
     status: (text) => { status.textContent = text; },
     event: (text) => showToast(text, 2500),
     lobby: () => renderTeams(),
-    chat: (text) => chat.add('Opponent', text),
+    chat: (text) => chat.add(label('Opponent'), text),
+    myName,
+    name: (name) => { setPeerName(name); renderTeams(); },
     kill: (head) => countKill(head),
     shot: (a, b, gun) => { const from = new THREE.Vector3().fromArray(a); addTracer(from, new THREE.Vector3().fromArray(b)); gunSound(gun, from); },
     nade: (p, v, by, type) => grenades.throwNade(new THREE.Vector3().fromArray(p), new THREE.Vector3().fromArray(v), true, by, type),
@@ -579,6 +582,7 @@ if (room) {
   match.net = net;
   for (const b of modeButtons) if (b.dataset.mode !== 'rounds') b.hidden = true;
   document.querySelector('[data-mode="rounds"] small').textContent = '1 V 1, FIRST TO 7';
+  session.then(() => { if (net.ready) net.sendName(); });
 }
 
 function showToast(message, duration = 1250) {
@@ -671,7 +675,7 @@ function renderTeams() {
     const names = [];
     if (net) {
       if (lobby[me] === side) names.push('You');
-      if (taken) names.push(net.host ? 'Opponent' : 'Host');
+      if (taken) names.push(label('Opponent'));
     } else if (team === side) names.push('You');
     card.querySelector('ul').replaceChildren(...names.map((name) => {
       const li = document.createElement('li');
