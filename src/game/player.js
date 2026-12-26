@@ -52,6 +52,8 @@ export class Player {
     this.keys = new Set();
     this.jumpBuffer = 0;
     this.groundTime = 1;
+    this.jumped = false;
+    this.bhopping = false; // true from the second hop of a chain until you stay on the ground
     this.currentZone = 'T SPAWN';
 
     this.camera.rotation.order = 'YXZ';
@@ -112,6 +114,8 @@ export class Player {
   }
 
   reset(point) {
+    this.jumped = false;
+    this.bhopping = false;
     this.spawn = point.clone();
     this.position.copy(point);
     this.velocity.set(0, 0, 0);
@@ -198,6 +202,7 @@ export class Player {
     this.position.x = resolved.x;
     this.position.z = resolved.z;
 
+    if (this.onGround && this.groundTime >= 0.1) { this.jumped = false; this.bhopping = false; }
     if (hop) {
       // A hop straight out of a landing speeds you up a little.
       const flat = Math.hypot(this.velocity.x, this.velocity.z);
@@ -205,6 +210,8 @@ export class Player {
         const gain = Math.max(flat, Math.min(HOP_MAX, flat + HOP_BOOST)) / flat;
         this.velocity.x *= gain; this.velocity.z *= gain;
       }
+      this.bhopping = this.jumped; // jumped again straight out of a landing
+      this.jumped = true;
       this.velocity.y = JUMP_SPEED;
       this.onGround = false;
     }

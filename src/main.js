@@ -382,7 +382,7 @@ let triggerHeld = false;
 let queuedInspect = false;
 let switching = false;
 let crosshairKick = 0;
-// Bunny hop / jump spread: full in the air, gone shortly after you stay on the ground.
+// Jump spread: full in the air, gone shortly after you land. Chained bunny hops are perfectly accurate.
 const AIR_SPREAD = { rifle: 0.07, pistol: 0.05, sniper: 0.14 }; // radians
 const SPREAD_RECOVERY = 0.25; // seconds, long enough to cover the touch between two hops
 let airSpread = 0;
@@ -801,7 +801,7 @@ function shoot() {
   const rayOrigin = camera.position.clone();
   raycaster.setFromCamera(rayCenter, camera);
   raycaster.far = def.range || 80;
-  const spread = player.onGround ? airSpread : 1;
+  const spread = player.bhopping ? 0 : player.onGround ? airSpread : 1;
   if (def.class !== 'knife' && spread > 0) {
     // A random point inside a cone around the crosshair.
     const radius = Math.tan((AIR_SPREAD[def.class] ?? AIR_SPREAD.rifle) * spread) * Math.sqrt(Math.random());
@@ -1035,7 +1035,7 @@ function animate() {
   if (net || player.locked || !buyMenu.hidden) grenades.update(dt);
 
   crosshairKick = Math.max(0, crosshairKick - dt * 5.8);
-  airSpread = player.onGround ? Math.max(0, airSpread - dt / SPREAD_RECOVERY) : 1;
+  airSpread = player.bhopping ? 0 : player.onGround ? Math.max(0, airSpread - dt / SPREAD_RECOVERY) : 1;
   const hopGap = getDef().class === 'knife' || getDef().class === 'grenade' ? 0 : airSpread * 22;
   const kickGap = currentSettings.crosshairDynamic ? crosshairKick * 7 + hopGap : 0;
   crosshair.style.setProperty('--ch-gap', `${currentSettings.crosshairGap + kickGap}px`);
