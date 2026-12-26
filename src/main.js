@@ -382,6 +382,10 @@ let triggerHeld = false;
 let queuedInspect = false;
 let switching = false;
 let crosshairKick = 0;
+// Bunny hop / jump spread: full in the air, gone shortly after you stay on the ground.
+const AIR_SPREAD = { rifle: 0.07, pistol: 0.05, sniper: 0.14 }; // radians
+const SPREAD_RECOVERY = 0.25; // seconds, long enough to cover the touch between two hops
+let airSpread = 0;
 let toastTimer = null;
 let totalHits = 0;
 let tracerCount = 0;
@@ -797,6 +801,16 @@ function shoot() {
   const rayOrigin = camera.position.clone();
   raycaster.setFromCamera(rayCenter, camera);
   raycaster.far = def.range || 80;
+  const spread = player.onGround ? airSpread : 1;
+  if (def.class !== 'knife' && spread > 0) {
+    // A random point inside a cone around the crosshair.
+    const radius = Math.tan((AIR_SPREAD[def.class] ?? AIR_SPREAD.rifle) * spread) * Math.sqrt(Math.random());
+    const angle = Math.random() * Math.PI * 2;
+    const side = new THREE.Vector3(1, 0, 0).applyQuaternion(camera.quaternion);
+    const up = new THREE.Vector3(0, 1, 0).applyQuaternion(camera.quaternion);
+    raycaster.ray.direction.addScaledVector(side, Math.cos(angle) * radius).addScaledVector(up, Math.sin(angle) * radius).normalize();
+    direction.copy(raycaster.ray.direction);
+  }
   const range = def.range || 80;
   const wall = map.castRay(rayOrigin, raycaster.ray.direction, range);
   raycaster.far = wall ? wall.distance : range;
@@ -1021,7 +1035,9 @@ function animate() {
   if (net || player.locked || !buyMenu.hidden) grenades.update(dt);
 
   crosshairKick = Math.max(0, crosshairKick - dt * 5.8);
-  const kickGap = currentSettings.crosshairDynamic ? crosshairKick * 7 : 0;
+  airSpread = player.onGround ? Math.max(0, airSpread - dt / SPREAD_RECOVERY) : 1;
+  const hopGap = getDef().class === 'knife' || getDef().class === 'grenade' ? 0 : airSpread * 22;
+  const kickGap = currentSettings.crosshairDynamic ? crosshairKick * 7 + hopGap : 0;
   crosshair.style.setProperty('--ch-gap', `${currentSettings.crosshairGap + kickGap}px`);
 
   // Pausing the menu pauses the match; the buy menu does not.
