@@ -1,4 +1,4 @@
-import { createPrintstreamRig } from './printstreamRig.js';
+import { createPrintstreamRig, loadPrintstreamArms } from './printstreamRig.js';
 import * as THREE from 'three';
 import { TEAMS } from './agents.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
@@ -307,8 +307,8 @@ export async function createViewmodel() {
   async function equip(def, skinDef, team = 'ct') {
     const kit = TEAMS[team];
     const token = ++equipToken;
-    const [rigGltf, gunGltf, bodyGltf, agentGltf, glovesGltf, skinTex, printGltf] = await Promise.all([
-      loadGltf(def.rig), loadGltf(def.model), loadGltf(`/assets/weapons/agents/${kit.body}.glb`), loadGltf(`/assets/weapons/agents/${kit.rig}.glb`), loadGltf(`/assets/weapons/agents/${kit.gloves}.glb`), loadTexture(skinDef?.color), def.skinModel ? loadGltf(def.skinModel) : null,
+    const [rigGltf, gunGltf, bodyGltf, agentGltf, glovesGltf, skinTex, printGltf, printArms] = await Promise.all([
+      loadGltf(def.rig), loadGltf(def.model), loadGltf(`/assets/weapons/agents/${kit.body}.glb`), loadGltf(`/assets/weapons/agents/${kit.rig}.glb`), loadGltf(`/assets/weapons/agents/${kit.gloves}.glb`), loadTexture(skinDef?.color), def.skinModel ? loadGltf(def.skinModel) : null, def.skinModel ? loadPrintstreamArms() : null,
     ]);
     if (token !== equipToken) return { cancelled: true };
 
@@ -381,25 +381,26 @@ export async function createViewmodel() {
     // Mixer (only if clips exist).
     current.follow = null;
     if (clips.length) {
-      let mixer = new THREE.AnimationMixer(rig);
+      let mixer;
       if (printGltf) {
-        // Pose the arms in their idle grip, then let the Printstream's own clips take over.
-        mixer.clipAction(THREE.AnimationClip.findByName(clips, def.anim?.idle || 'idle')).play();
-        mixer.update(0);
-        const [base] = skinnedMeshes(gun);
-        const k = base.skeleton.bones.findIndex((b, n) => b === bones.get('blade') && n > 0);
+        // Its knife, arm and finger animation, worn by this team's sleeves and gloves.
         const skin = cloneSkinned(printGltf.scene);
         cloneMaterials(skin);
         ensureVisibleMaterials(skin);
+        const sleeves = skinnedMeshes(arms);
+        const fromMesh = AGENT_TO_MESH.clone().invert();
+        root.remove(rig, gun);
+        root.rotation.y = 0;
         const own = createPrintstreamRig({
-          root, skin, clips: printGltf.animations, arm: bones.get('armUpperShoulder_R'),
-          blade: { bone: base.skeleton.bones[k], inverse: base.skeleton.boneInverses[k] },
+          root, skin, clips: printGltf.animations, arms: printArms,
+          meshes: [...sleeves, ...skinnedMeshes(gloves)], agent: skinnedMeshes(agentGltf.scene),
+          toAgent: (mesh) => (sleeves.includes(mesh) ? fromMesh : new THREE.Matrix4()),
         });
-        root.remove(gun);
         mixer = own.mixer;
         current.follow = own.follow;
         for (const [name, action] of own.actions) current.actions.set(name, action);
       } else {
+        mixer = new THREE.AnimationMixer(rig);
         for (const clip of clips) current.actions.set(clip.name, mixer.clipAction(clip));
       }
       current.mixer = mixer;
@@ -473,7 +474,7 @@ export async function createViewmodel() {
   let sprintBlend = 0;
   function update(dt, { lookDelta, bobPhase, bobAmount, sprint = false, strafe = 0 }) {
     if (current.mixer) current.mixer.update(dt);
-    current.follow?.();
+    current.follow?.(current.activeAction);
 
     const targetSwayX = THREE.MathUtils.clamp((lookDelta?.x || 0) * -0.00035, -0.04, 0.04);
     const targetSwayY = THREE.MathUtils.clamp((lookDelta?.y || 0) * -0.00025, -0.03, 0.03);
@@ -510,7 +511,7 @@ export async function createViewmodel() {
     action.reset().setLoop(THREE.LoopOnce).play();
     action.time = Math.min(p, 0.999) * action.getClip().duration;
     current.mixer.update(0);
-    current.follow?.();
+    current.follow?.(current.activeAction);
   }
 
   function resize(w, h) {
