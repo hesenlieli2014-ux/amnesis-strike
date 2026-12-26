@@ -19,7 +19,7 @@ function cookie(req, value, maxAgeMs) {
 }
 
 const publicUser = ({ id, shortId, nick, email, name, picture, stats, loadout, credits, skins }) =>
-  ({ id, shortId, email, name, picture, stats, loadout, credits, skins });
+  ({ id, shortId, nick, email, name, picture, stats, loadout, credits, skins });
 
 const readBody = (req, limit) => new Promise((resolve, reject) => {
   let body = '';
