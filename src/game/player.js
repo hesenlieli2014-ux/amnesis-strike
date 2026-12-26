@@ -10,6 +10,7 @@ const AIR_ACCELERATION = 3.2;
 const GRAVITY = 20;
 const JUMP_SPEED = 6.7;
 const HOP_MAX = 9;
+const HOP_BOOST = 0.35; // speed gained by each chained hop, up to HOP_MAX
 const EARLY_PRESS = 0.03; // seconds a jump press is remembered before touchdown
 const LATE_PRESS = 0.035; // seconds after touchdown before ground friction bites
 
@@ -157,11 +158,14 @@ export class Player {
 
     const desiredX = (forwardX * normalizedForward + rightX * normalizedStrafe) * speed;
     const desiredZ = (forwardZ * normalizedForward + rightZ * normalizedStrafe) * speed;
-    // Bunny hop: hold Shift, one press per jump. Only a well-timed one keeps your speed; holding Space does nothing.
+    // Bunny hop: hold Space to jump again the moment you land; chained hops build speed.
+    // Shift plus one well-timed press (or scroll) per jump still works too.
+    const autoHop = movementEnabled && this.keys.has('Space');
+    if (autoHop && this.onGround) this.jumpBuffer = EARLY_PRESS;
     const hop = movementEnabled && this.onGround && this.jumpBuffer > 0;
     this.groundTime = this.onGround ? this.groundTime + dt : 0;
-    // Without Shift a jump is just a jump: nothing carries over.
-    const canHop = wantsSprint && !this.crouching;
+    // Letting go mid-air keeps your momentum until you touch down.
+    const canHop = !this.crouching && (wantsSprint || autoHop || !this.onGround);
     const grounded = this.onGround && !(hop && canHop) && (!canHop || this.groundTime > LATE_PRESS);
     if (!canHop) {
       const flatSpeed = Math.hypot(this.velocity.x, this.velocity.z);
@@ -195,6 +199,12 @@ export class Player {
     this.position.z = resolved.z;
 
     if (hop) {
+      // A hop straight out of a landing speeds you up a little.
+      const flat = Math.hypot(this.velocity.x, this.velocity.z);
+      if (canHop && inputLength > 0 && this.groundTime < 0.1 && flat > 0.5) {
+        const gain = Math.max(flat, Math.min(HOP_MAX, flat + HOP_BOOST)) / flat;
+        this.velocity.x *= gain; this.velocity.z *= gain;
+      }
       this.velocity.y = JUMP_SPEED;
       this.onGround = false;
     }
