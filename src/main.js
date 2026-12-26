@@ -21,7 +21,7 @@ import { createTouchControls, isTouch } from './game/touch.js';
 import * as shop from './game/shop.js';
 import { loadAgents } from './game/agents.js';
 import { loadSettings, settingsMarkup, bindSettingsForm } from './game/settings.js';
-import { isLoggedIn, restoreSession } from '../auth.js';
+import { isLoggedIn, restoreSession } from './auth.js';
 
 const canvas = document.querySelector('#scene');
 
