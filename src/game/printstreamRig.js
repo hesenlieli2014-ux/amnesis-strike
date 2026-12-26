@@ -77,12 +77,20 @@ export function createPrintstreamRig({ root, skin, clips, arms, meshes, agent, t
   const actions = new Map();
   // Game animation name -> the Printstream's clip.
   const names = {
-    draw: 'deploy', idle: 'idle', idle2: 'idle', inspect: 'inspect',
+    draw: 'deploy', idle: 'hold', idle2: 'hold', inspect: 'inspect',
     slash: 'slash1', slash2: 'slash2', slash_hit: 'midslash1', slash_hit2: 'midslash2',
     stab: 'stab_miss', stab_hit: 'stab', backstab: 'stab', backstab2: 'stab', stab_backstab: 'stab',
   };
+  // The pack's idle plays the same tricks as its inspect, so idle holds its first pose.
+  const idle = THREE.AnimationClip.findByName(clips, 'idle');
+  const hold = new THREE.AnimationClip('hold', 2, idle.tracks.map((track) => {
+    const first = Array.from(track.values.slice(0, track.getValueSize()));
+    return new track.constructor(track.name, [0, 2], [...first, ...first]);
+  }));
+  const holdFrames = arms.clips.idle.slice(0, arms.joints.length * 3);
+
   for (const [name, clipName] of Object.entries(names)) {
-    const clip = THREE.AnimationClip.findByName(clips, clipName);
+    const clip = clipName === 'hold' ? hold : THREE.AnimationClip.findByName(clips, clipName);
     if (clip) actions.set(name, mixer.clipAction(clip));
   }
 
@@ -95,7 +103,7 @@ export function createPrintstreamRig({ root, skin, clips, arms, meshes, agent, t
   // Pose the arms to match whatever the knife is doing right now.
   function follow(action) {
     const clip = action?.getClip();
-    const frames = clip && arms.clips[clip.name];
+    const frames = clip && (clip === hold ? holdFrames : arms.clips[clip.name]);
     if (!frames) return;
     const stride = arms.joints.length * 3;
     const count = frames.length / stride;
